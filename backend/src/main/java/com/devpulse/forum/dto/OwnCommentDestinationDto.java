@@ -29,7 +29,8 @@ public class OwnCommentDestinationDto {
     @Schema(description = "Whether the caller can open the comment in its discussion now", example = "true")
     private boolean available;
 
-    @Schema(description = "Title of the post; null when unavailable", example = "How to use Spring Boot",
+    @Schema(description = "Title of the post; null when unavailable, and for a discussion that stays readable "
+            + "after its post is gone (GET /forum/posts/{slug} answers 410)", example = "How to use Spring Boot",
             nullable = true)
     private String postTitle;
 

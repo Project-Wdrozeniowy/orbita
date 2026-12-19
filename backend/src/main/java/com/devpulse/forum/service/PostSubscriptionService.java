@@ -58,7 +58,7 @@ public class PostSubscriptionService {
     @Transactional(readOnly = true)
     public State notificationState(String slug) {
         Long userId = currentUser.currentUser().getId();
-        Long postId = postService.loadReadable(slug).getId();
+        Long postId = postService.loadDiscussion(slug).getId();
         return subscriptionRepository.findMuted(userId, postId)
                 .map(muted -> muted ? State.MUTED : State.WATCHING)
                 .orElse(State.NOT_WATCHING);
@@ -86,7 +86,7 @@ public class PostSubscriptionService {
 
     private void setMuted(String slug, boolean muted) {
         User user = currentUser.currentUser();
-        subscriptionRepository.setMuted(user.getId(), postService.loadReadable(slug).getId(), muted);
+        subscriptionRepository.setMuted(user.getId(), postService.loadDiscussion(slug).getId(), muted);
     }
 
     /**

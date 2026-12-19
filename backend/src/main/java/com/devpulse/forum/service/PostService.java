@@ -66,6 +66,9 @@ import static com.devpulse.forum.security.ForumAuthorities.isUser;
  *   <li>{@code DRAFT} posts are visible to their author and admins only.</li>
  *   <li>{@code DELETED} posts are soft-deleted, so comments and votes that
  *       point to them stay valid; they return 404.</li>
+ *   <li>Posts of an author whose account is pending deletion are hidden from
+ *       everyone, staff included: public ones return 410, others 404. The
+ *       discussion of a public one stays readable ({@link #loadDiscussion}).</li>
  * </ul>
  *
  * <p>Permissions: anyone authenticated may create a post; the author and
@@ -288,6 +291,7 @@ public class PostService {
         if (StringUtils.hasText(filter.author())) {
             specs.add(PostSpecifications.byAuthorUsername(filter.author()));
         }
+        specs.add(PostSpecifications.authorShown());
         specs.add(mayList(filter.status(), filter.author())
                 ? PostSpecifications.statusEquals(filter.status())
                 : PostSpecifications.statusIn(PUBLIC_STATUSES));
@@ -398,6 +402,29 @@ public class PostService {
         return post;
     }
 
+    /**
+     * Loads a post whose discussion the caller may read: a readable post, or
+     * a public one whose author's account is pending deletion. The result is
+     * for reaching the comments only; nothing of the post itself may be shown.
+     *
+     * @throws AppException HTTP 404 if the caller may not read the discussion
+     */
+    Post loadDiscussion(String slug) {
+        return requireDiscussion(postRepository.findBySlug(slug).orElseThrow(PostService::notFound));
+    }
+
+    /** Like {@link #loadDiscussion(String)}, by id. */
+    Post loadDiscussion(Long id) {
+        return requireDiscussion(postRepository.findById(id).orElseThrow(PostService::notFound));
+    }
+
+    private static Post requireDiscussion(Post post) {
+        if (!isPublic(post.getStatus())) {
+            requireReadable(post);
+        }
+        return post;
+    }
+
     /** Serialize writes and refresh any entity previously loaded by authorization or OSIV. */
     private Post loadForModification(String slug) {
         Long id = postRepository.lockIdBySlug(slug).orElseThrow(PostService::notFound);
@@ -407,8 +434,15 @@ public class PostService {
         return post;
     }
 
-    /** Deleted posts and other users' drafts (except for admins) read as 404. */
+    /**
+     * Deleted posts and other users' drafts (except for admins) read as 404,
+     * public posts of an account pending deletion as 410.
+     */
     private static void requireReadable(Post post) {
+        if (post.getAuthor().isPendingDeletion()) {
+            throw isPublic(post.getStatus())
+                    ? new AppException("This post is no longer available", HttpStatus.GONE) : notFound();
+        }
         if (!isReadable(post.getStatus(), post.getAuthor().getUsername())) {
             throw notFound();
         }

@@ -79,7 +79,7 @@ public class OpenApiContractCustomizer implements OpenApiCustomizer {
                         .description("CSRF validation failed or access is forbidden"));
             }
             if (path.equals("/auth/login") || path.equals("/auth/register") || path.equals("/auth/logout")
-                    || path.equals("/users/me/password")) {
+                    || path.equals("/users/me/password") || path.equals("/users/me/deletion")) {
                 operation.getResponses().forEach((code, response) -> {
                     if (code.startsWith("2")) response.addHeaderObject("Set-Cookie",
                             new io.swagger.v3.oas.models.headers.Header().schema(new Schema<>().type("string"))

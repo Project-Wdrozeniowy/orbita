@@ -68,11 +68,12 @@ public class UserService {
      *
      * @param username the username to look up
      * @return the public profile
-     * @throws AppException HTTP 404 if no such user exists
+     * @throws AppException HTTP 404 if no such user exists or their account is pending deletion
      */
     @Transactional(readOnly = true)
     public UserProfileDto getPublicProfile(String username) {
         User user = userRepository.findByUsername(username)
+                .filter(found -> !found.isPendingDeletion())
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
         PublicProfileStatsRepository.Counts counts = publicStats.counts(user.getId());
         return UserProfileDto.from(user, counts.posts(), counts.comments());

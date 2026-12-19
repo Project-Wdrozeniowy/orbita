@@ -45,7 +45,7 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 
     /** One page of the user's comments with {@code status} and their posts, newest first. */
     @Query(value = "SELECT new com.devpulse.forum.repository.OwnCommentRow(c.id, c.content, c.createdAt, c.updatedAt, "
-            + "p.title, p.slug, p.status, a.username) "
+            + "p.title, p.slug, p.status, a.username, CASE WHEN a.deletionDeadline IS NULL THEN false ELSE true END) "
             + "FROM Comment c JOIN Post p ON p.id = c.postId JOIN p.author a "
             + "WHERE c.author.id = :authorId AND c.status = :status "
             + "ORDER BY c.createdAt DESC, c.id DESC",
@@ -69,7 +69,9 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     Set<Long> findBelowHidden(@Param("ids") Collection<Long> ids);
 
     /** Where each of the comments sits, in one query; comments that do not exist are left out. */
-    @Query("SELECT new com.devpulse.forum.repository.CommentDestinationRow(c.id, c.status, p.slug, p.status, a.username) "
-            + "FROM Comment c JOIN Post p ON p.id = c.postId JOIN p.author a WHERE c.id IN :ids")
+    @Query("SELECT new com.devpulse.forum.repository.CommentDestinationRow(c.id, c.status, p.slug, p.status, a.username, "
+            + "CASE WHEN a.deletionDeadline IS NULL THEN false ELSE true END, "
+            + "CASE WHEN ca.deletionDeadline IS NULL THEN false ELSE true END) "
+            + "FROM Comment c JOIN c.author ca JOIN Post p ON p.id = c.postId JOIN p.author a WHERE c.id IN :ids")
     List<CommentDestinationRow> findDestinations(@Param("ids") Collection<Long> ids);
 }

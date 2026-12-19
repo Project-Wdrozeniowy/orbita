@@ -28,7 +28,7 @@ export interface NotificationDto {
   /** Notification ID */
   id: number;
   /**
-   * Human-readable notification message
+   * Human-readable notification message; null when the person or post it names is gone
    * @nullable
    */
   message: string | null;

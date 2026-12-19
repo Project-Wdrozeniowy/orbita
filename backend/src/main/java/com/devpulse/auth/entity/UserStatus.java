@@ -5,8 +5,8 @@ package com.devpulse.auth.entity;
  * {@code user_status} enum defined in migration V1.
  *
  * <p>The status is persisted so banned or deactivated accounts can be kept
- * without losing their history. It is exposed on the caller's own profile
- * but is not yet enforced at sign-in or on write actions.
+ * without losing their history. Only active accounts can sign in or keep a
+ * session.
  */
 public enum UserStatus {
 
@@ -16,6 +16,6 @@ public enum UserStatus {
     /** Account was banned by a moderator or admin. */
     BANNED,
 
-    /** Account was voluntarily deactivated by its owner. */
+    /** Account was deactivated by its owner, for example while its deletion is pending. */
     DEACTIVATED
 }

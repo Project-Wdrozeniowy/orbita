@@ -47,11 +47,11 @@ public interface PostSubscriptionRepository extends JpaRepository<PostSubscripti
      * their own posts in {@code ownStatuses}; the caller passes the paging and
      * sort.
      */
-    @Query(value = "SELECT s FROM PostSubscription s JOIN FETCH s.post p JOIN FETCH p.author LEFT JOIN FETCH p.category "
-            + "WHERE s.userId = :userId AND s.muted = false "
+    @Query(value = "SELECT s FROM PostSubscription s JOIN FETCH s.post p JOIN FETCH p.author a LEFT JOIN FETCH p.category "
+            + "WHERE s.userId = :userId AND s.muted = false AND a.deletionDeadline IS NULL "
             + "AND (p.status IN :statuses OR (p.status IN :ownStatuses AND p.author.id = :userId))",
-            countQuery = "SELECT count(s) FROM PostSubscription s JOIN s.post p WHERE s.userId = :userId "
-                    + "AND s.muted = false AND (p.status IN :statuses OR (p.status IN :ownStatuses AND p.author.id = :userId))")
+            countQuery = "SELECT count(s) FROM PostSubscription s JOIN s.post p JOIN p.author a WHERE s.userId = :userId "
+                    + "AND a.deletionDeadline IS NULL AND s.muted = false AND (p.status IN :statuses OR (p.status IN :ownStatuses AND p.author.id = :userId))")
     Page<PostSubscription> findReadableOf(@Param("userId") Long userId,
                                           @Param("statuses") Collection<PostStatus> statuses,
                                           @Param("ownStatuses") Collection<PostStatus> ownStatuses,

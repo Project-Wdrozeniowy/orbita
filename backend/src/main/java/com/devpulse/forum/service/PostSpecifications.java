@@ -86,6 +86,11 @@ public final class PostSpecifications {
         };
     }
 
+    /** Leave out posts of authors whose account is pending deletion. */
+    public static Specification<Post> authorShown() {
+        return (root, query, cb) -> cb.isNull(root.join("author").get("deletionDeadline"));
+    }
+
     /** Restrict to a single status (e.g. {@link PostStatus#PUBLISHED}). */
     public static Specification<Post> statusEquals(PostStatus status) {
         return (root, query, cb) -> cb.equal(root.get("status"), status);

@@ -50,6 +50,25 @@ public interface TagRepository extends JpaRepository<Tag, Long> {
     @Query("UPDATE Tag t SET t.postCount = t.postCount + :delta WHERE t.id IN :ids")
     int adjustPostCount(@Param("ids") Collection<Long> ids, @Param("delta") int delta);
 
+    /** Locks the tags on the user's posts, in one order for all callers. */
+    @Query(value = """
+            SELECT id FROM tags WHERE id IN (
+              SELECT pt.tag_id FROM post_tags pt JOIN posts p ON p.id = pt.post_id WHERE p.user_id = :userId)
+            ORDER BY id FOR UPDATE
+            """, nativeQuery = true)
+    List<Long> lockUsedBy(@Param("userId") Long userId);
+
+    /** Recounts the public posts of the tags on the user's posts, without those of accounts pending deletion. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE tags SET post_count = (
+              SELECT count(*) FROM post_tags pt JOIN posts p ON p.id = pt.post_id JOIN users u ON u.id = p.user_id
+              WHERE pt.tag_id = tags.id AND p.status IN ('PUBLISHED', 'LOCKED') AND u.deletion_deadline IS NULL)
+            WHERE id IN (
+              SELECT pt.tag_id FROM post_tags pt JOIN posts p ON p.id = pt.post_id WHERE p.user_id = :userId)
+            """, nativeQuery = true)
+    int recountUsedBy(@Param("userId") Long userId);
+
     /**
      * Tags on at least one public post whose name matches {@code pattern}, a
      * lower-case {@code LIKE} pattern from

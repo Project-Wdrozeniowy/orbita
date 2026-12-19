@@ -1,6 +1,7 @@
 package com.devpulse.recommendation.repository;
 
 import com.devpulse.analytics.repository.AnalyticsRepository;
+import com.devpulse.common.util.PublicContent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -16,7 +17,8 @@ import java.util.List;
  * posts and tags across several tables at once.
  *
  * <p>Only public posts ({@code PUBLISHED} or {@code LOCKED}) and visible
- * comments count, the same rules the forum and the analytics use.
+ * comments count, the same rules the forum and the analytics use, and none
+ * whose author's account is pending deletion.
  *
  * <p>The caller's <em>interest posts</em> are the public posts they wrote,
  * upvoted or commented on. Their tags are the caller's interest tags and
@@ -27,19 +29,19 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RecommendationRepository {
 
-    private static final String PUBLIC = "status IN ('PUBLISHED', 'LOCKED')";
+    private static final String PUBLIC = PublicContent.post("p");
 
     /** The caller's interest posts, interest tags and interest categories; {@code :me} is a username or null. */
     private static final String INTERESTS = """
             me AS (SELECT id FROM users WHERE username = :me),
             interest_posts AS (
-                SELECT p.id FROM posts p WHERE p.%1$s AND p.user_id IN (SELECT id FROM me)
+                SELECT p.id FROM posts p WHERE %1$s AND p.user_id IN (SELECT id FROM me)
                 UNION
                 SELECT p.id FROM posts p JOIN votes v ON v.post_id = p.id
-                WHERE p.%1$s AND v.vote_type = 'UP' AND v.user_id IN (SELECT id FROM me)
+                WHERE %1$s AND v.vote_type = 'UP' AND v.user_id IN (SELECT id FROM me)
                 UNION
                 SELECT p.id FROM posts p JOIN comments c ON c.post_id = p.id
-                WHERE p.%1$s AND c.status = 'VISIBLE' AND c.user_id IN (SELECT id FROM me)),
+                WHERE %1$s AND c.status = 'VISIBLE' AND c.user_id IN (SELECT id FROM me)),
             interest_tags AS (
                 SELECT DISTINCT pt.tag_id FROM post_tags pt WHERE pt.post_id IN (SELECT id FROM interest_posts)),
             interest_categories AS (
@@ -93,14 +95,14 @@ public class RecommendationRepository {
                                WHERE post_id IS NOT NULL AND created_at >= :since
                                GROUP BY post_id) recent_votes ON recent_votes.post_id = p.id
                     LEFT JOIN (SELECT post_id, count(*) AS n FROM comments
-                               WHERE status = 'VISIBLE' AND created_at >= :since
+                               WHERE %s AND created_at >= :since
                                GROUP BY post_id) recent_comments ON recent_comments.post_id = p.id
-                    WHERE p.%s AND p.id NOT IN (SELECT post_id FROM engaged))
+                    WHERE %s AND p.id NOT IN (SELECT post_id FROM engaged))
                 SELECT id, shared_tags, coalesce(same_category, false) AS same_category FROM ranked
                 ORDER BY CASE WHEN shared_tags > 0 THEN 0 WHEN same_category THEN 1 ELSE 2 END,
                          shared_tags DESC, score DESC, vote_score DESC, created_at DESC, id DESC
                 LIMIT :limit
-                """.formatted(INTERESTS, PUBLIC);
+                """.formatted(INTERESTS, PublicContent.comment("comments"), PUBLIC);
         return jdbc.query(sql, params(username, from, limit), (rs, i) ->
                 new RankedPost(rs.getLong("id"), rs.getInt("shared_tags"), rs.getBoolean("same_category")));
     }
@@ -123,12 +125,12 @@ public class RecommendationRepository {
                 WITH %1$s,
                 related AS (
                     SELECT pt.tag_id, count(*) AS n FROM post_tags pt JOIN posts p ON p.id = pt.post_id
-                    WHERE p.%2$s AND EXISTS (SELECT 1 FROM post_tags it
+                    WHERE %2$s AND EXISTS (SELECT 1 FROM post_tags it
                         WHERE it.post_id = p.id AND it.tag_id IN (SELECT tag_id FROM interest_tags))
                     GROUP BY pt.tag_id),
                 recent AS (
                     SELECT pt.tag_id, count(*) AS n FROM post_tags pt JOIN posts p ON p.id = pt.post_id
-                    WHERE p.%2$s AND p.created_at >= :since
+                    WHERE %2$s AND p.created_at >= :since
                     GROUP BY pt.tag_id)
                 SELECT t.id FROM tags t
                 LEFT JOIN related r ON r.tag_id = t.id

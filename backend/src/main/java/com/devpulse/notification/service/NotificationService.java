@@ -26,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,7 +48,9 @@ import static com.devpulse.forum.security.ForumAuthorities.isUser;
  * recipient may read when the notification is read: the post must not be
  * deleted or a draft the recipient may not read, and the comment must still be
  * visible. Otherwise the destination is unavailable and names no post or
- * comment. The comments of a page are resolved in one query.
+ * comment. A discussion stays reachable when only its post is hidden because
+ * the author's account is pending deletion; whatever names a hidden account or
+ * its post is left out. The comments of a page are resolved in one query.
  */
 @Service
 @RequiredArgsConstructor
@@ -112,9 +113,8 @@ public class NotificationService {
         Page<Notification> notifications = unreadOnly
                 ? notificationRepository.findByRecipientIdAndReadFalse(recipientId, pageable)
                 : notificationRepository.findByRecipientId(recipientId, pageable);
-        Map<Long, NotificationDestinationDto> destinations = destinations(notifications.getContent());
-        return PagedResponse.from(notifications,
-                notification -> NotificationDto.from(notification, destinations.get(notification.getId())));
+        Map<Long, CommentDestinationRow> comments = comments(notifications.getContent());
+        return PagedResponse.from(notifications, notification -> view(notification, comments));
     }
 
     /**
@@ -127,7 +127,7 @@ public class NotificationService {
         Notification notification = ownNotification(id);
         notification.setRead(true);
         Notification saved = notificationRepository.saveAndFlush(notification);
-        return NotificationDto.from(saved, destinations(List.of(saved)).get(saved.getId()));
+        return view(saved, comments(List.of(saved)));
     }
 
     /** Marks all of the caller's notifications as read. */
@@ -146,30 +146,29 @@ public class NotificationService {
         notificationRepository.delete(ownNotification(id));
     }
 
-    /**
-     * Destinations of the discussion notifications among {@code notifications}
-     * by notification id, for the current caller, with one query; other
-     * notifications have none.
-     */
-    private Map<Long, NotificationDestinationDto> destinations(List<Notification> notifications) {
-        List<Notification> discussions = notifications.stream()
-                .filter(notification -> DISCUSSION_TYPES.contains(notification.getType())
-                        && COMMENT_ENTITY.equals(notification.getEntityType())
-                        && notification.getEntityId() != null)
-                .toList();
-        if (discussions.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, CommentDestinationRow> comments = commentRepository
-                .findDestinations(discussions.stream().map(Notification::getEntityId).distinct().toList())
-                .stream()
+    /** The comments the discussion notifications among {@code notifications} lead to, by comment id, in one query. */
+    private Map<Long, CommentDestinationRow> comments(List<Notification> notifications) {
+        List<Long> ids = notifications.stream().filter(NotificationService::leadsToDiscussion)
+                .map(Notification::getEntityId).distinct().toList();
+        return ids.isEmpty() ? Map.of() : commentRepository.findDestinations(ids).stream()
                 .collect(Collectors.toMap(CommentDestinationRow::commentId, Function.identity()));
-        Authentication caller = SecurityContextHolder.getContext().getAuthentication();
-        Map<Long, NotificationDestinationDto> destinations = new HashMap<>();
-        for (Notification notification : discussions) {
-            destinations.put(notification.getId(), destination(comments.get(notification.getEntityId()), caller));
+    }
+
+    private static boolean leadsToDiscussion(Notification notification) {
+        return DISCUSSION_TYPES.contains(notification.getType())
+                && COMMENT_ENTITY.equals(notification.getEntityType())
+                && notification.getEntityId() != null;
+    }
+
+    /** The notification for the current caller; only discussion notifications have a destination. */
+    private static NotificationDto view(Notification notification, Map<Long, CommentDestinationRow> comments) {
+        if (!leadsToDiscussion(notification)) {
+            return NotificationDto.from(notification, null, false);
         }
-        return destinations;
+        CommentDestinationRow comment = comments.get(notification.getEntityId());
+        return NotificationDto.from(notification,
+                destination(comment, SecurityContextHolder.getContext().getAuthentication()),
+                comment != null && comment.postAuthorHidden());
     }
 
     private static NotificationDestinationDto destination(CommentDestinationRow comment, Authentication caller) {
@@ -179,7 +178,7 @@ public class NotificationService {
         if (!mayRead(comment, caller)) {
             return NotificationDestinationDto.unavailable(UnavailableReason.POST_UNAVAILABLE);
         }
-        if (comment.commentStatus() != CommentStatus.VISIBLE) {
+        if (comment.commentStatus() != CommentStatus.VISIBLE || comment.commentAuthorHidden()) {
             return NotificationDestinationDto.unavailable(UnavailableReason.COMMENT_UNAVAILABLE);
         }
         return NotificationDestinationDto.at(comment.postSlug(), comment.commentId());
@@ -190,7 +189,8 @@ public class NotificationService {
         return switch (comment.postStatus()) {
             case PUBLISHED, LOCKED -> true;
             case DELETED -> false;
-            case DRAFT -> isAdmin(caller) || isUser(caller, comment.postAuthor());
+            case DRAFT -> !comment.postAuthorHidden()
+                    && (isAdmin(caller) || isUser(caller, comment.postAuthor()));
         };
     }
 

@@ -102,7 +102,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.HEAD, PUBLIC_READS).permitAll()
                         // Auth operations are public but always require CSRF;
                         // logout invalidates only the current browser context
-                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/register", "/auth/logout").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/register", "/auth/logout",
+                                "/auth/deletion-cancellation").permitAll()
                         // Guests open posts too; the CSRF check still applies.
                         .requestMatchers(HttpMethod.POST, "/forum/posts/*/openings").permitAll()
                         // Private /me takes precedence over the public username route.

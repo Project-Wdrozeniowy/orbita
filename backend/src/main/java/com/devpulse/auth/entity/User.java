@@ -121,6 +121,13 @@ public class User {
     @Builder.Default
     private boolean analyticsSummaryPublic = false;
 
+    /**
+     * Until when the owner can cancel the deletion they asked for; {@code null}
+     * when none is pending. While it is set the account and its content are hidden.
+     */
+    @Column(name = "deletion_deadline")
+    private OffsetDateTime deletionDeadline;
+
     /** Timestamp of account creation — set automatically, immutable. */
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -130,4 +137,9 @@ public class User {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private OffsetDateTime updatedAt;
+
+    /** Whether the owner asked for the deletion of this account, so readers must not see it or its content. */
+    public boolean isPendingDeletion() {
+        return deletionDeadline != null;
+    }
 }

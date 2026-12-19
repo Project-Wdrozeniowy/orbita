@@ -43,7 +43,8 @@ public class VoteController {
         @ApiResponse(responseCode = "401", description = "Not authenticated"),
         @ApiResponse(responseCode = "403", description = "The post is locked"),
         @ApiResponse(responseCode = "404", description = "Post or comment not found, or not readable by the caller"),
-        @ApiResponse(responseCode = "409", description = "The post is a draft, or the vote is being changed concurrently")
+        @ApiResponse(responseCode = "409", description = "The post is a draft, or the vote is being changed concurrently"),
+        @ApiResponse(responseCode = "410", description = "The post author's account is pending deletion")
     })
     @PostMapping
     public ResponseEntity<VoteDto> castVote(@Valid @RequestBody VoteRequest request) {

@@ -206,3 +206,13 @@ it.each(['/api/auth/login', '/api/auth/csrf'])(
     expect(limited.headers['retry-after']).toBeDefined();
   }
 );
+
+it('counts cancelling an account deletion against the login attempts', async () => {
+  const client = (await import('../../app')).createApp();
+  const codes: number[] = [];
+  for (const path of ['login', 'deletion-cancellation', 'deletion-cancellation', 'login']) {
+    codes.push((await request(client).post(`/api/auth/${path}`).send({})).status);
+  }
+  // The login test above may already have used the whole budget of this address.
+  expect(codes.slice(2)).toEqual([429, 429]);
+});

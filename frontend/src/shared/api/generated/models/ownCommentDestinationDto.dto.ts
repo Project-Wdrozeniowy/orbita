@@ -24,7 +24,7 @@ export interface OwnCommentDestinationDto {
    */
   postSlug: string | null;
   /**
-   * Title of the post; null when unavailable
+   * Title of the post; null when unavailable, and for a discussion that stays readable after its post is gone (GET /forum/posts/{slug} answers 410)
    * @nullable
    */
   postTitle: string | null;

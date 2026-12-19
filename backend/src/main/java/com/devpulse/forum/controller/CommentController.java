@@ -57,6 +57,7 @@ public class CommentController {
         @ApiResponse(responseCode = "403", description = "Post is locked"),
         @ApiResponse(responseCode = "404", description = "Post or parent comment not found"),
         @ApiResponse(responseCode = "409", description = "Post is a draft, or the parent comment was deleted"),
+        @ApiResponse(responseCode = "410", description = "The post author's account is pending deletion"),
         @ApiResponse(responseCode = "422", description = "Maximum comment nesting depth (5) exceeded")
     })
     @PostMapping("/posts/{slug}/comments")

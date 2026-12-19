@@ -36,7 +36,7 @@ public class NotificationDto {
     @Schema(description = "ID of the related entity", example = "101", nullable = true)
     private Long entityId;
 
-    @Schema(description = "Human-readable notification message", nullable = true)
+    @Schema(description = "Human-readable notification message; null when the person or post it names is gone", nullable = true)
     private String message;
 
     @Schema(description = "Whether the notification has been read")
@@ -49,15 +49,22 @@ public class NotificationDto {
             + "null for other types", nullable = true)
     private NotificationDestinationDto destination;
 
-    /** Builds the representation of {@code notification} with its {@code destination}, which may be null. */
-    public static NotificationDto from(Notification notification, NotificationDestinationDto destination) {
+    /**
+     * Builds the representation of {@code notification} with its
+     * {@code destination}, which may be null. The message names the sender and
+     * the post, so it is left out when the post is hidden or the sender's
+     * account is pending deletion.
+     */
+    public static NotificationDto from(Notification notification, NotificationDestinationDto destination,
+                                       boolean postHidden) {
+        boolean senderHidden = notification.getSender() != null && notification.getSender().isPendingDeletion();
         return NotificationDto.builder()
                 .id(notification.getId())
-                .senderUsername(notification.getSender() == null ? null : notification.getSender().getUsername())
+                .senderUsername(notification.getSender() == null || senderHidden ? null : notification.getSender().getUsername())
                 .type(notification.getType())
                 .entityType(notification.getEntityType())
                 .entityId(notification.getEntityId())
-                .message(notification.getMessage())
+                .message(senderHidden || postHidden ? null : notification.getMessage())
                 .read(notification.isRead())
                 .createdAt(notification.getCreatedAt())
                 .destination(destination)

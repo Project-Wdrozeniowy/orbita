@@ -14,7 +14,8 @@ import java.util.List;
 
 /**
  * A comment as readers see it. A deleted comment keeps its place in the
- * thread as a placeholder: its content and author are {@code null}.
+ * thread as a placeholder: its content and author are {@code null}. So does
+ * a comment whose author's account is pending deletion.
  */
 @Getter
 @Builder
@@ -59,13 +60,13 @@ public class CommentDto {
 
     /** Builds the representation of {@code comment} with {@code replies}; the author must be loaded. */
     public static CommentDto from(Comment comment, List<CommentDto> replies) {
-        boolean deleted = comment.getStatus() == CommentStatus.DELETED;
+        boolean deleted = comment.getStatus() == CommentStatus.DELETED || comment.getAuthor().isPendingDeletion();
         return CommentDto.builder()
                 .id(comment.getId())
                 .postId(comment.getPostId())
                 .parentId(comment.getParentId())
                 .content(deleted ? null : comment.getContent())
-                .status(comment.getStatus())
+                .status(deleted ? CommentStatus.DELETED : comment.getStatus())
                 .voteScore(comment.getVoteScore())
                 .depth(comment.getDepth())
                 .author(deleted ? null : UserSummaryDto.from(comment.getAuthor()))

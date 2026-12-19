@@ -1241,6 +1241,82 @@
         "tags" : [ "Auth" ]
       }
     },
+    "/auth/deletion-cancellation" : {
+      "post" : {
+        "description" : "For the signed-out owner. Restores the account as it was before the request, without signing in. The account's state is reported only for correct credentials.",
+        "operationId" : "cancelAccountDeletion",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuthRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Deletion cancelled; the owner can sign in again"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Validation error"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Authentication failed"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CSRF validation failed or access is forbidden"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No account deletion is pending"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The deadline has passed; the deletion is final"
+          }
+        },
+        "security" : [ {
+          "csrfToken" : [ ]
+        } ],
+        "summary" : "Cancel a pending account deletion",
+        "tags" : [ "Auth" ]
+      }
+    },
     "/auth/login" : {
       "post" : {
         "operationId" : "login",
@@ -2068,6 +2144,16 @@
               }
             },
             "description" : "Not found"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The author's account is pending deletion"
           }
         },
         "security" : [ {
@@ -2110,6 +2196,16 @@
               }
             },
             "description" : "Not found, deleted, or a draft the caller may not see"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The author's account is pending deletion; the comments stay readable"
           }
         },
         "summary" : "Get a post by slug",
@@ -2187,6 +2283,16 @@
               }
             },
             "description" : "Not found"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The author's account is pending deletion"
           }
         },
         "security" : [ {
@@ -2352,6 +2458,16 @@
             },
             "description" : "Post is a draft, or the parent comment was deleted"
           },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The post author's account is pending deletion"
+          },
           "422" : {
             "content" : {
               "application/problem+json" : {
@@ -2428,6 +2544,16 @@
               }
             },
             "description" : "Not found, deleted, or a draft the caller may not see"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The author's account is pending deletion; the comments stay readable"
           }
         },
         "security" : [ {
@@ -2490,6 +2616,16 @@
               }
             },
             "description" : "Not found"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The author's account is pending deletion"
           }
         },
         "security" : [ {
@@ -2770,6 +2906,16 @@
               }
             },
             "description" : "The post is a draft, or the vote is being changed concurrently"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The post author's account is pending deletion"
           }
         },
         "security" : [ {
@@ -4128,6 +4274,76 @@
         "tags" : [ "Forum – Comments" ]
       }
     },
+    "/users/me/deletion" : {
+      "post" : {
+        "description" : "Hides the profile, the public analytics and everything the account wrote, and ends all its sessions, this one included. Replies by other people stay readable. The request can be cancelled for 14 days with POST /auth/deletion-cancellation; signing in does not cancel it.",
+        "operationId" : "requestAccountDeletion",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RequestAccountDeletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountDeletionDto"
+                }
+              }
+            },
+            "description" : "Deletion pending; session cookie cleared",
+            "headers" : {
+              "Set-Cookie" : {
+                "description" : "One or more Set-Cookie headers. SESSION is host-only, HttpOnly, Path=/, SameSite=Strict and Secure outside explicit HTTP development. Normal issuance has no Max-Age/Expires; deletion expires the cookie. Legacy refreshToken is cleared.",
+                "schema" : { }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Validation error or wrong current password"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CSRF validation failed or access is forbidden"
+          }
+        },
+        "security" : [ {
+          "csrfToken" : [ ],
+          "sessionAuth" : [ ]
+        } ],
+        "summary" : "Request the deletion of the own account",
+        "tags" : [ "Users" ]
+      }
+    },
     "/users/me/follows" : {
       "get" : {
         "description" : "Authors with an active account, most recently followed first. Discussions the caller watches are not part of it; see GET /users/me/subscriptions.",
@@ -4197,6 +4413,19 @@
   },
   "components" : {
     "schemas" : {
+      "AccountDeletionDto" : {
+        "type" : "object",
+        "description" : "A pending account deletion",
+        "properties" : {
+          "deletionDeadline" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "UTC instant, 14 days after confirmation, from which the deletion can no longer be cancelled",
+            "example" : "2026-04-03T10:15:30.123Z"
+          }
+        },
+        "required" : [ "deletionDeadline" ]
+      },
       "ActivityChangeDto" : {
         "type" : "object",
         "description" : "One figure in the current window against the previous one",
@@ -4758,7 +4987,7 @@
           },
           "message" : {
             "type" : [ "string", "null" ],
-            "description" : "Human-readable notification message"
+            "description" : "Human-readable notification message; null when the person or post it names is gone"
           },
           "read" : {
             "type" : "boolean",
@@ -5906,6 +6135,17 @@
         },
         "required" : [ "email", "password", "username" ]
       },
+      "RequestAccountDeletionRequest" : {
+        "type" : "object",
+        "description" : "Confirmation of an account deletion request",
+        "properties" : {
+          "currentPassword" : {
+            "type" : "string",
+            "description" : "The account's current password"
+          }
+        },
+        "required" : [ "currentPassword" ]
+      },
       "SearchResultsDto" : {
         "type" : "object",
         "description" : "Search results, one page per kind; a kind left out by the type filter is null",
@@ -6535,7 +6775,7 @@
           },
           "postTitle" : {
             "type" : [ "string", "null" ],
-            "description" : "Title of the post; null when unavailable",
+            "description" : "Title of the post; null when unavailable, and for a discussion that stays readable after its post is gone (GET /forum/posts/{slug} answers 410)",
             "example" : "How to use Spring Boot"
           },
           "unavailableReason" : {

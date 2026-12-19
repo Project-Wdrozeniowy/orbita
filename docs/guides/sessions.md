@@ -32,6 +32,29 @@ on subsequent requests. Revocation does not roll back operations already running
 password/version. Login acquires the same user lock and refreshes its JPA state
 before verifying credentials.
 
+### Account deletion request and cancellation (PWDRZ-222)
+
+POST `/users/me/deletion` verifies the current password under the user row lock,
+stores one UTC `users.deletion_deadline` 14 days later, sets the account to
+`DEACTIVATED`, increments `auth_version` and clears the caller's session. A repeat
+never moves the deadline. All other HTTP sessions are rejected on their next
+request; open WebSocket connections are closed by the periodic session check.
+Sign-in fails with the usual 401 and does not cancel the request.
+
+POST `/auth/deletion-cancellation` takes the username and password of the
+signed-out owner, needs CSRF and shares the gateway's login attempt limit. It
+answers 204 and does not sign in, 401 for wrong credentials or a banned account,
+409 when nothing is pending and 410 from the deadline on, whether or not the
+erasure has run. Sessions opened before the request stay revoked.
+
+While a request is pending, statuses of posts and comments do not change; every
+read checks the author instead, so cancellation restores the earlier state. The
+profile and its analytics answer 404. The account's public posts answer 410 and
+leave all lists and public analytics, for staff too; their drafts answer 404.
+GET `/forum/posts/{slug}/comments` of such a public post still returns other
+people's comments, but takes no new comments or votes. The account's own comments
+read as deleted placeholders. Notifications leave out the name and the post title.
+
 ## Authentication and CSRF
 
 1. Read `GET /api/users/me` to restore presentation from an existing session.
@@ -76,6 +99,8 @@ as guests. Existing service ownership checks remain authoritative.
 | Operations                                                                                                                                | Access and ownership                                                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | GET `/auth/csrf`; POST `/auth/register`, `/auth/login`, `/auth/logout`                                                                    | Public; unsafe operations require CSRF                                    |
+| POST `/auth/deletion-cancellation`                                                                                                        | Public; CSRF and the account credentials                                  |
+| POST `/users/me/deletion`                                                                                                                 | Current authenticated account only; CSRF and current password             |
 | GET `/forum/categories`, `/forum/categories/{slug}`, `/forum/posts`, `/forum/posts/{slug}`, `/forum/posts/{slug}/comments`, `/forum/tags` | Public/optional authentication                                            |
 | GET `/search`, `/recommendations/posts`, `/recommendations/tags`, `/analytics/trending-posts`, `/users/{username}`                        | Public; `/users/me` takes precedence over the public username matcher     |
 | GET/PATCH `/users/me`; POST `/users/me/password`; GET `/users/me/subscriptions`, `/users/me/comments`                                     | Current authenticated account only                                        |

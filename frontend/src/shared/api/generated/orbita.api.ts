@@ -22,6 +22,8 @@ import type {
   UseQueryResult,
 } from '@tanstack/react-query';
 
+import type { AccountDeletionDto } from './models/accountDeletionDto.dto';
+
 import type { ActivityTrendDto } from './models/activityTrendDto.dto';
 
 import type { AnalyticsVisibilityDto } from './models/analyticsVisibilityDto.dto';
@@ -129,6 +131,8 @@ import type { RecommendedPostDto } from './models/recommendedPostDto.dto';
 import type { RecordPostOpeningRequest } from './models/recordPostOpeningRequest.dto';
 
 import type { RegisterRequest } from './models/registerRequest.dto';
+
+import type { RequestAccountDeletionRequest } from './models/requestAccountDeletionRequest.dto';
 
 import type { SearchParams } from './models/searchParams.dto';
 
@@ -2163,6 +2167,95 @@ export const invalidateCsrf = async (
   await queryClient.invalidateQueries({ queryKey: getCsrfQueryKey() }, options);
 
   return queryClient;
+};
+
+/**
+ * For the signed-out owner. Restores the account as it was before the request, without signing in. The account's state is reported only for correct credentials.
+ * @summary Cancel a pending account deletion
+ */
+export const cancelAccountDeletion = (
+  authRequest: BodyType<AuthRequest>,
+  options?: SecondParameter<typeof orvalTransport>,
+  signal?: AbortSignal
+) => {
+  return orvalTransport<void>(
+    {
+      url: `/auth/deletion-cancellation`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: authRequest,
+      signal,
+    },
+    options
+  );
+};
+
+export const getCancelAccountDeletionMutationKey = () => ['cancelAccountDeletion'] as const;
+
+export const getCancelAccountDeletionMutationOptions = <
+  TError = ErrorType<ProblemDetail>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelAccountDeletion>>,
+    TError,
+    CancelAccountDeletionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof orvalTransport>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelAccountDeletion>>,
+  TError,
+  CancelAccountDeletionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelAccountDeletionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelAccountDeletion>>,
+    CancelAccountDeletionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return cancelAccountDeletion(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelAccountDeletionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelAccountDeletion>>
+>;
+export type CancelAccountDeletionMutationBody = BodyType<AuthRequest>;
+export type CancelAccountDeletionMutationError = ErrorType<ProblemDetail>;
+export type CancelAccountDeletionMutationVariables = { data: BodyType<AuthRequest> };
+
+/**
+ * @summary Cancel a pending account deletion
+ */
+export const useCancelAccountDeletion = <TError = ErrorType<ProblemDetail>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelAccountDeletion>>,
+      TError,
+      CancelAccountDeletionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelAccountDeletion>>,
+  TError,
+  CancelAccountDeletionMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelAccountDeletionMutationOptions(options), queryClient);
 };
 
 /**
@@ -6978,6 +7071,97 @@ export const invalidateListMyComments = async (
   await queryClient.invalidateQueries({ queryKey: getListMyCommentsQueryKey(params) }, options);
 
   return queryClient;
+};
+
+/**
+ * Hides the profile, the public analytics and everything the account wrote, and ends all its sessions, this one included. Replies by other people stay readable. The request can be cancelled for 14 days with POST /auth/deletion-cancellation; signing in does not cancel it.
+ * @summary Request the deletion of the own account
+ */
+export const requestAccountDeletion = (
+  requestAccountDeletionRequest: BodyType<RequestAccountDeletionRequest>,
+  options?: SecondParameter<typeof orvalTransport>,
+  signal?: AbortSignal
+) => {
+  return orvalTransport<AccountDeletionDto>(
+    {
+      url: `/users/me/deletion`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      data: requestAccountDeletionRequest,
+      signal,
+    },
+    options
+  );
+};
+
+export const getRequestAccountDeletionMutationKey = () => ['requestAccountDeletion'] as const;
+
+export const getRequestAccountDeletionMutationOptions = <
+  TError = ErrorType<ProblemDetail>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestAccountDeletion>>,
+    TError,
+    RequestAccountDeletionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof orvalTransport>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestAccountDeletion>>,
+  TError,
+  RequestAccountDeletionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRequestAccountDeletionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestAccountDeletion>>,
+    RequestAccountDeletionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return requestAccountDeletion(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestAccountDeletionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestAccountDeletion>>
+>;
+export type RequestAccountDeletionMutationBody = BodyType<RequestAccountDeletionRequest>;
+export type RequestAccountDeletionMutationError = ErrorType<ProblemDetail>;
+export type RequestAccountDeletionMutationVariables = {
+  data: BodyType<RequestAccountDeletionRequest>;
+};
+
+/**
+ * @summary Request the deletion of the own account
+ */
+export const useRequestAccountDeletion = <TError = ErrorType<ProblemDetail>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof requestAccountDeletion>>,
+      TError,
+      RequestAccountDeletionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseMutationResult<
+  Awaited<ReturnType<typeof requestAccountDeletion>>,
+  TError,
+  RequestAccountDeletionMutationVariables,
+  TContext
+> => {
+  return useMutation(getRequestAccountDeletionMutationOptions(options), queryClient);
 };
 
 /**

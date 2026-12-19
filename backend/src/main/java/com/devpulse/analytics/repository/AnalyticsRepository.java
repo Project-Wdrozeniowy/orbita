@@ -1,5 +1,6 @@
 package com.devpulse.analytics.repository;
 
+import com.devpulse.common.util.PublicContent;
 import com.devpulse.forum.entity.PostStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -28,7 +29,8 @@ import java.util.UUID;
  * be told apart from days without events.
  *
  * <p>Posts count when they are public ({@code PUBLISHED} or {@code LOCKED}) and
- * comments when they are {@code VISIBLE}, the same rules the forum uses.
+ * comments when they are {@code VISIBLE}, the same rules the forum uses;
+ * neither counts while its author's account is pending deletion.
  * A post's total views are {@code posts.view_count}, the figure the forum shows;
  * the {@code POST_VIEWED} rows of {@code activity_events} are the individual
  * openings behind it, used for time windows and signed-in readers (V10).
@@ -43,9 +45,11 @@ public class AnalyticsRepository {
     /** {@code event_type} of a recorded post opening. */
     public static final String POST_VIEWED = "POST_VIEWED";
 
-    private static final String PUBLIC_POST = "status IN ('PUBLISHED', 'LOCKED')";
-
-    private static final String VISIBLE_COMMENT = "status = 'VISIBLE'";
+    /** Conditions on {@code posts} and {@code comments} without an alias, then with the aliases p and c. */
+    private static final String PUBLIC_POST = PublicContent.post("posts");
+    private static final String VISIBLE_COMMENT = PublicContent.comment("comments");
+    private static final String PUBLIC_P = PublicContent.post("p");
+    private static final String VISIBLE_C = PublicContent.comment("c");
 
     /**
      * Opening rows that still identify someone: openings and the GET-based
@@ -232,12 +236,12 @@ public class AnalyticsRepository {
                   (SELECT count(DISTINCT user_id) FROM activity_events
                    WHERE event_type = ? AND entity_type = 'POST' AND entity_id = p.id
                      AND created_at >= ?) AS unique_viewers,
-                  (SELECT count(*) FROM comments WHERE post_id = p.id AND status = 'VISIBLE') AS comments,
+                  (SELECT count(*) FROM comments WHERE post_id = p.id AND %s) AS comments,
                   (SELECT count(*) FROM votes WHERE post_id = p.id AND vote_type = 'UP') AS upvotes,
                   (SELECT count(*) FROM votes WHERE post_id = p.id AND vote_type = 'DOWN') AS downvotes,
                   (SELECT count(*) FROM post_subscriptions WHERE post_id = p.id AND NOT muted) AS subscriptions
-                FROM posts p WHERE p.id = ?
-                """, (rs, row) -> new PostEngagement(rs.getString("title"), rs.getLong("views"),
+                FROM posts p WHERE p.id = ? AND %s
+                """.formatted(VISIBLE_COMMENT, PublicContent.authorShown("p")), (rs, row) -> new PostEngagement(rs.getString("title"), rs.getLong("views"),
                         rs.getLong("unique_viewers"), rs.getLong("comments"), rs.getInt("vote_score"),
                         rs.getLong("upvotes"), rs.getLong("downvotes"), rs.getLong("subscriptions")),
                 POST_VIEWED, Timestamp.from(readersSince.toInstant()), postId).stream().findFirst();
@@ -249,11 +253,11 @@ public class AnalyticsRepository {
                   (SELECT count(*) FROM users) AS users,
                   (SELECT count(*) FROM users WHERE status = 'ACTIVE') AS active_users,
                   (SELECT count(*) FROM posts WHERE %1$s) AS posts,
-                  (SELECT count(*) FROM comments WHERE status = 'VISIBLE') AS comments,
+                  (SELECT count(*) FROM comments WHERE %2$s) AS comments,
                   (SELECT count(*) FROM votes) AS votes,
                   (SELECT count(*) FROM categories) AS categories,
                   (SELECT count(*) FROM tags) AS tags
-                """.formatted(PUBLIC_POST),
+                """.formatted(PUBLIC_POST, VISIBLE_COMMENT),
                 (rs, row) -> new PlatformTotals(rs.getLong("users"), rs.getLong("active_users"), rs.getLong("posts"),
                         rs.getLong("comments"), rs.getLong("votes"), rs.getLong("categories"), rs.getLong("tags")));
     }
@@ -296,13 +300,13 @@ public class AnalyticsRepository {
                 WITH post_days AS (
                   SELECT (p.created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n
                   FROM posts p
-                  WHERE p.%1$s AND %2$s AND p.created_at >= :start AND p.created_at < :end
+                  WHERE %1$s AND %2$s AND p.created_at >= :start AND p.created_at < :end
                   GROUP BY 1
                 ), comment_days AS (
                   SELECT (c.created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n
                   FROM comments c
                   JOIN posts p ON p.id = c.post_id
-                  WHERE c.%3$s AND p.%1$s AND %2$s AND c.created_at >= :start AND c.created_at < :end
+                  WHERE %3$s AND %1$s AND %2$s AND c.created_at >= :start AND c.created_at < :end
                   GROUP BY 1
                 )
                 SELECT d.day::date AS day, coalesce(p.n, 0) AS posts, coalesce(c.n, 0) AS comments
@@ -310,7 +314,7 @@ public class AnalyticsRepository {
                 LEFT JOIN post_days p ON p.day = d.day::date
                 LEFT JOIN comment_days c ON c.day = d.day::date
                 ORDER BY d.day
-                """.formatted(PUBLIC_POST, scope.condition(), VISIBLE_COMMENT),
+                """.formatted(PUBLIC_P, scope.condition(), VISIBLE_C),
                 days(scope, firstDay, lastDay),
                 (rs, row) -> new PublicDay(rs.getObject("day", LocalDate.class),
                         rs.getLong("posts"), rs.getLong("comments")));
@@ -328,7 +332,7 @@ public class AnalyticsRepository {
                   SELECT (e.created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n
                   FROM activity_events e
                   JOIN posts p ON p.id = e.entity_id
-                  WHERE e.event_type = :opened AND e.entity_type = 'POST' AND p.%1$s AND %2$s
+                  WHERE e.event_type = :opened AND e.entity_type = 'POST' AND %1$s AND %2$s
                     AND e.created_at >= :start AND e.created_at < :end
                   GROUP BY 1
                 )
@@ -336,7 +340,7 @@ public class AnalyticsRepository {
                 FROM generate_series(:firstDay::date, :lastDay::date, interval '1 day') AS d(day)
                 LEFT JOIN opened o ON o.day = d.day::date
                 ORDER BY d.day
-                """.formatted(PUBLIC_POST, scope.condition()),
+                """.formatted(PUBLIC_P, scope.condition()),
                 days(scope, firstDay, lastDay).addValue("opened", POST_VIEWED),
                 rs -> {
                     openings.put(rs.getObject("day", LocalDate.class), rs.getLong("n"));
@@ -365,17 +369,17 @@ public class AnalyticsRepository {
         return namedJdbc.query("""
                 SELECT
                   (SELECT count(*) FROM posts p
-                   WHERE p.%1$s AND %2$s AND p.created_at >= w.start AND p.created_at < w.finish) AS posts,
+                   WHERE %1$s AND %2$s AND p.created_at >= w.start AND p.created_at < w.finish) AS posts,
                   (SELECT count(*) FROM comments c JOIN posts p ON p.id = c.post_id
-                   WHERE c.%3$s AND p.%1$s AND %2$s
+                   WHERE %3$s AND %1$s AND %2$s
                      AND c.created_at >= w.start AND c.created_at < w.finish) AS comments,
                   (SELECT count(*) FROM activity_events e JOIN posts p ON p.id = e.entity_id
-                   WHERE e.event_type = :opened AND e.entity_type = 'POST' AND p.%1$s AND %2$s
+                   WHERE e.event_type = :opened AND e.entity_type = 'POST' AND %1$s AND %2$s
                      AND e.created_at >= w.start AND e.created_at < w.finish) AS openings
                 FROM (VALUES (:previousStart::timestamptz, :start::timestamptz),
                              (:start::timestamptz, :end::timestamptz)) AS w(start, finish)
                 ORDER BY w.start
-                """.formatted(PUBLIC_POST, scope.condition(), VISIBLE_COMMENT),
+                """.formatted(PUBLIC_P, scope.condition(), VISIBLE_C),
                 scope.parameters()
                         .addValue("opened", POST_VIEWED)
                         .addValue("previousStart", Timestamp.from(previousStart.toInstant()))
@@ -393,8 +397,8 @@ public class AnalyticsRepository {
                 SELECT EXISTS (
                   SELECT 1 FROM categories c
                   WHERE c.id = ?
-                    AND (c.is_visible OR EXISTS (SELECT 1 FROM posts p WHERE p.category_id = c.id AND p.%s)))
-                """.formatted(PUBLIC_POST), Boolean.class, categoryId));
+                    AND (c.is_visible OR EXISTS (SELECT 1 FROM posts p WHERE p.category_id = c.id AND %s)))
+                """.formatted(PUBLIC_P), Boolean.class, categoryId));
     }
 
     /**
@@ -487,17 +491,17 @@ public class AnalyticsRepository {
                   SELECT id, title, slug, status, created_at, view_count, vote_score
                   FROM posts WHERE user_id = :authorId AND status <> 'DELETED'
                 ), shown AS (
-                  SELECT c.id, c.post_id, c.status, c.created_at
+                  SELECT c.id, c.post_id, c.user_id, c.status, c.created_at
                   FROM comments c JOIN own ON own.id = c.post_id
                   WHERE c.parent_id IS NULL AND c.status IN ('VISIBLE', 'DELETED')
                   UNION ALL
-                  SELECT c.id, c.post_id, c.status, c.created_at
+                  SELECT c.id, c.post_id, c.user_id, c.status, c.created_at
                   FROM comments c JOIN shown s ON c.parent_id = s.id AND c.post_id = s.post_id
                   WHERE c.status IN ('VISIBLE', 'DELETED')
                 ), commented AS (
                   SELECT post_id, count(*) AS total,
                          count(*) FILTER (WHERE created_at >= :start AND created_at < :end) AS n
-                  FROM shown WHERE status = 'VISIBLE' GROUP BY post_id
+                  FROM shown WHERE %s GROUP BY post_id
                 ), opened AS (
                   SELECT e.entity_id AS post_id, count(*) AS n
                   FROM activity_events e JOIN own ON own.id = e.entity_id
@@ -517,7 +521,7 @@ public class AnalyticsRepository {
                 LEFT JOIN voted v ON v.post_id = own.id
                 ORDER BY %s %s, own.created_at DESC, own.id DESC
                 LIMIT :limit OFFSET :offset
-                """.formatted(sort.expression, ascending ? "ASC" : "DESC"), parameters,
+                """.formatted(PublicContent.comment("shown"), sort.expression, ascending ? "ASC" : "DESC"), parameters,
                 (rs, row) -> new OwnPost(rs.getLong("id"), rs.getString("title"), rs.getString("slug"),
                         PostStatus.valueOf(rs.getString("status")), rs.getObject("created_at", OffsetDateTime.class),
                         rs.getLong("openings"), rs.getLong("comments"), rs.getInt("vote_score"),
@@ -541,13 +545,13 @@ public class AnalyticsRepository {
                 LEFT JOIN (SELECT post_id, count(*) AS n FROM votes
                            WHERE post_id IS NOT NULL AND created_at >= ? GROUP BY post_id) vt ON vt.post_id = p.id
                 LEFT JOIN (SELECT post_id, count(*) AS n FROM comments
-                           WHERE status = 'VISIBLE' AND created_at >= ? GROUP BY post_id) c ON c.post_id = p.id
-                WHERE p.%s
+                           WHERE %s AND created_at >= ? GROUP BY post_id) c ON c.post_id = p.id
+                WHERE %s
                   AND coalesce(v.n, 0) + coalesce(vt.n, 0) + coalesce(c.n, 0) > 0
                 ORDER BY coalesce(v.n, 0) + 2 * coalesce(vt.n, 0) + 3 * coalesce(c.n, 0) DESC,
                          p.vote_score DESC, p.last_activity_at DESC, p.id DESC
                 LIMIT ?
-                """.formatted(PUBLIC_POST), Long.class, POST_VIEWED, since, since, since, limit);
+                """.formatted(VISIBLE_COMMENT, PUBLIC_P), Long.class, POST_VIEWED, since, since, since, limit);
     }
 
     /**

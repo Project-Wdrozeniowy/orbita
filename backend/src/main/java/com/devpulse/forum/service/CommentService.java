@@ -50,6 +50,10 @@ import static com.devpulse.forum.security.ForumAuthorities.isStaff;
  *       thread as placeholders without content or author, so their replies
  *       keep their place; hidden (moderated) comments are left out with their
  *       replies.</li>
+ *   <li>While an author's account is pending deletion, their comments are
+ *       placeholders too, and their public posts keep a readable discussion
+ *       that takes no new comments (410). Others can still edit and delete
+ *       their own comments in it.</li>
  *   <li>Anyone authenticated may comment on a published post. A reply goes
  *       one level below its parent, a comment of the same post; deeper than
  *       {@value #MAX_DEPTH} answers 422. Locked posts take comments from staff
@@ -102,7 +106,7 @@ public class CommentService {
     @Transactional(readOnly = true)
     public PagedResponse<CommentDto> list(String slug, int page, int size) {
         requirePage(page, size);
-        Post post = postService.loadReadable(slug);
+        Post post = postService.loadDiscussion(slug);
         Page<Comment> roots = commentRepository.findRoots(post.getId(), LISTED, PageRequest.of(page, size));
         Map<Long, List<Comment>> replies = repliesBelow(roots.getContent());
         return PagedResponse.from(roots, root -> tree(root, replies));
@@ -131,13 +135,15 @@ public class CommentService {
     }
 
     private static OwnCommentDestinationDto destination(OwnCommentRow comment, boolean belowHidden) {
-        if (!PostService.isReadable(comment.postStatus(), comment.postAuthor())) {
+        if (!PostService.isReadable(comment.postStatus(), comment.postAuthor())
+                || (comment.postAuthorHidden() && comment.postStatus() == PostStatus.DRAFT)) {
             return OwnCommentDestinationDto.unavailable(UnavailableReason.POST_UNAVAILABLE);
         }
         if (belowHidden) {
             return OwnCommentDestinationDto.unavailable(UnavailableReason.THREAD_UNAVAILABLE);
         }
-        return OwnCommentDestinationDto.at(comment.postTitle(), comment.postSlug(), comment.id());
+        return OwnCommentDestinationDto.at(comment.postAuthorHidden() ? null : comment.postTitle(),
+                comment.postSlug(), comment.id());
     }
 
     private static void requirePage(int page, int size) {
@@ -216,9 +222,9 @@ public class CommentService {
     private Comment changeable(Long id) {
         User caller = currentUser.currentUser();
         Comment comment = commentRepository.findWithAuthorById(id)
-                .filter(found -> found.getStatus() == CommentStatus.VISIBLE)
+                .filter(found -> found.getStatus() == CommentStatus.VISIBLE && !found.getAuthor().isPendingDeletion())
                 .orElseThrow(() -> new AppException("Comment not found", HttpStatus.NOT_FOUND));
-        Post post = postService.loadReadable(comment.getPostId());
+        Post post = postService.loadDiscussion(comment.getPostId());
         if (!comment.getAuthor().getId().equals(caller.getId()) && !isStaff(auth())) {
             throw new AppException("Only the author or staff can change a comment", HttpStatus.FORBIDDEN);
         }
@@ -241,7 +247,7 @@ public class CommentService {
         Comment parent = commentRepository.findWithAuthorById(parentId)
                 .filter(found -> found.getPostId().equals(post.getId()) && LISTED.contains(found.getStatus()))
                 .orElseThrow(() -> new AppException("Parent comment not found", HttpStatus.NOT_FOUND));
-        if (parent.getStatus() == CommentStatus.DELETED) {
+        if (parent.getStatus() == CommentStatus.DELETED || parent.getAuthor().isPendingDeletion()) {
             throw new AppException("Cannot reply to a deleted comment", HttpStatus.CONFLICT);
         }
         return parent;

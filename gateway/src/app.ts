@@ -35,7 +35,8 @@ export function createApp(spaDirectory?: string): express.Express {
   });
 
   app.use('/api', rateLimiter);
-  app.post('/api/auth/login', loginLimiter);
+  // Both check a password for a signed-out caller, so they share one budget of attempts.
+  app.post(['/api/auth/login', '/api/auth/deletion-cancellation'], loginLimiter);
   app.get('/api/auth/csrf', csrfLimiter);
   app.use('/api', boundedBody);
   // The GIF search is answered here, before the proxy: the backend knows nothing of it.

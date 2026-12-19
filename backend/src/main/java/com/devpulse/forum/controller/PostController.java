@@ -156,7 +156,8 @@ public class PostController {
                     + "admins, in their signed-in session.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Post found"),
-        @ApiResponse(responseCode = "404", description = "Not found, deleted, or a draft the caller may not see")
+        @ApiResponse(responseCode = "404", description = "Not found, deleted, or a draft the caller may not see"),
+        @ApiResponse(responseCode = "410", description = "The author's account is pending deletion; the comments stay readable")
     })
     @GetMapping("/{slug}")
     public PostDto getPost(
@@ -175,7 +176,8 @@ public class PostController {
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Opening counted, or already counted"),
         @ApiResponse(responseCode = "400", description = "openingId is missing or not a UUID"),
-        @ApiResponse(responseCode = "404", description = "Not found, deleted, or a draft the caller may not see")
+        @ApiResponse(responseCode = "404", description = "Not found, deleted, or a draft the caller may not see"),
+        @ApiResponse(responseCode = "410", description = "The author's account is pending deletion; the comments stay readable")
     })
     @PostMapping("/{slug}/openings")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -193,7 +195,8 @@ public class PostController {
         @ApiResponse(responseCode = "400", description = "Validation error or unknown category"),
         @ApiResponse(responseCode = "401", description = "Unauthorized"),
         @ApiResponse(responseCode = "403", description = "Not the author, the post is locked, or locking requires a moderator"),
-        @ApiResponse(responseCode = "404", description = "Not found")
+        @ApiResponse(responseCode = "404", description = "Not found"),
+        @ApiResponse(responseCode = "410", description = "The author's account is pending deletion")
     })
     @PatchMapping("/{slug}")
     public PostDto updatePost(
@@ -208,7 +211,8 @@ public class PostController {
         @ApiResponse(responseCode = "204", description = "Post deleted"),
         @ApiResponse(responseCode = "401", description = "Unauthorized"),
         @ApiResponse(responseCode = "403", description = "Not the author, or the post is locked"),
-        @ApiResponse(responseCode = "404", description = "Not found")
+        @ApiResponse(responseCode = "404", description = "Not found"),
+        @ApiResponse(responseCode = "410", description = "The author's account is pending deletion")
     })
     @DeleteMapping("/{slug}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -223,7 +227,8 @@ public class PostController {
         @ApiResponse(responseCode = "200", description = "Pin status toggled"),
         @ApiResponse(responseCode = "401", description = "Unauthorized"),
         @ApiResponse(responseCode = "403", description = "Admin or Moderator role required"),
-        @ApiResponse(responseCode = "404", description = "Not found")
+        @ApiResponse(responseCode = "404", description = "Not found"),
+        @ApiResponse(responseCode = "410", description = "The author's account is pending deletion")
     })
     @PatchMapping("/{slug}/pin")
     public PostDto togglePin(

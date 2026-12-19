@@ -73,14 +73,15 @@ public interface VoteRepository extends JpaRepository<Vote, Long> {
     @Query(value = "SELECT vote_score FROM comments WHERE id = :id", nativeQuery = true)
     int commentScore(@Param("id") Long commentId);
 
-    /** A comment as a vote target: its status and the post it belongs to. */
+    /** A comment as a vote target: its status and the post it belongs to. Its author is not pending deletion. */
     interface CommentTarget {
         String getStatus();
 
         Long getPostId();
     }
 
-    @Query(value = "SELECT CAST(status AS text) AS status, post_id AS postId FROM comments WHERE id = :id",
+    @Query(value = "SELECT CAST(c.status AS text) AS status, c.post_id AS postId FROM comments c "
+            + "JOIN users u ON u.id = c.user_id WHERE c.id = :id AND u.deletion_deadline IS NULL",
             nativeQuery = true)
     Optional<CommentTarget> findCommentTarget(@Param("id") Long commentId);
 }
