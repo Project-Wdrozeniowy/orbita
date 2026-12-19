@@ -8,7 +8,7 @@
 --   psql -d orbita_demo -v confirm=orbita_demo [-v anchor=YYYY-MM-DD] -f tools/demo-data/load-demo-data.sql
 --
 -- The database must be named *_demo, be named again in "confirm", be migrated
--- to Flyway V11 or later, and hold no account outside demo.orbita.invalid.
+-- to Flyway V13 or later, and hold no account outside demo.orbita.invalid.
 -- Otherwise the script stops before changing anything. Each run replaces the
 -- whole forum content of the database, so loading twice gives the same data.
 --
@@ -52,10 +52,12 @@ BEGIN
         RAISE EXCEPTION 'Refusing: % has no Flyway history; start the backend on it once first', current_database();
     END IF;
     SELECT max(version::int) INTO schema_level FROM flyway_schema_history WHERE success AND version IS NOT NULL;
-    IF schema_level IS NULL OR schema_level < 11 THEN
-        RAISE EXCEPTION 'Refusing: % is at schema V%, the dataset needs V11 or later', current_database(), schema_level;
+    IF schema_level IS NULL OR schema_level < 13 THEN
+        RAISE EXCEPTION 'Refusing: % is at schema V%, the dataset needs V13 or later', current_database(), schema_level;
     END IF;
-    SELECT count(*) INTO foreign_accounts FROM users WHERE email NOT LIKE '%@demo.orbita.invalid';
+    SELECT count(*) INTO foreign_accounts FROM users
+    WHERE email NOT LIKE '%@demo.orbita.invalid'
+      AND username <> '-'; -- what the application keeps of erased accounts; nobody can register this name
     IF foreign_accounts > 0 THEN
         RAISE EXCEPTION 'Refusing: % account(s) in % are not synthetic; recreate the demo database to reset it',
             foreign_accounts, current_database();
@@ -90,18 +92,21 @@ ON CONFLICT (slug) DO UPDATE
     SET name = EXCLUDED.name, description = NULL, display_order = EXCLUDED.display_order, is_visible = true;
 
 -- Accounts: ten members (1-10) and one administrator. Password of all: see README.
+-- Only demo_ana publishes its analytics summary; everyone else has the private default.
 CREATE TEMP TABLE demo_users ON COMMIT DROP AS
 SELECT n AS member, name
 FROM unnest(ARRAY['ana', 'ben', 'cleo', 'dan', 'eva', 'finn', 'gia', 'hugo', 'iris', 'jon', 'admin'])
      WITH ORDINALITY AS u(name, n);
 
-INSERT INTO users (username, email, password_hash, display_name, bio, role, created_at)
+INSERT INTO users (username, email, password_hash, display_name, bio, role, analytics_summary_public,
+                   created_at)
 SELECT 'demo_' || u.name,
        'demo_' || u.name || '@demo.orbita.invalid',
        '$2a$10$QYURAD2mZNGS9cpmgch2MuADiZoj4.FWkeV8zZW/g1minexON5UpK',
        initcap(u.name) || ' (synthetic)',
        'Synthetic demonstration account; not a real person.',
        CASE WHEN u.name = 'admin' THEN 'ADMIN' ELSE 'USER' END::user_role,
+       u.name = 'ana',
        (s.anchor - 75)::timestamp AT TIME ZONE 'UTC'
 FROM demo_users u, demo_settings s;
 
