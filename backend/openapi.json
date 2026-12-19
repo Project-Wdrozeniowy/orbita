@@ -6608,7 +6608,7 @@
       },
       "NotificationDestinationDto" : {
         "type" : "object",
-        "description" : "The discussion a comment notification leads to, as its recipient may read it now. When it is not available, postSlug and commentId are null and unavailableReason says why.",
+        "description" : "The discussion a comment notification leads to, as its recipient may read it now. When it is not available, postSlug and commentId are null and unavailableReason says why. When only the author of the comment is gone, it is available without a commentId.",
         "properties" : {
           "available" : {
             "type" : "boolean",
@@ -6617,7 +6617,7 @@
           "commentId" : {
             "type" : [ "integer", "null" ],
             "format" : "int64",
-            "description" : "ID of the comment to scroll to on that post; null when unavailable",
+            "description" : "ID of the comment to scroll to on that post; null when unavailable or when the comment's author deleted their account",
             "example" : 55
           },
           "postSlug" : {

@@ -137,7 +137,8 @@ public class PostService {
                 .author(author)
                 .category(category)
                 .title(request.getTitle())
-                .slug(SlugUtil.uniqueSlug(request.getTitle(), taken::contains))
+                .slug(SlugUtil.uniqueSlug(request.getTitle(), slug -> taken.contains(slug)
+                        || postRepository.existsByErasedSlugHash(SlugUtil.hash(slug))))
                 .content(request.getContent())
                 .status(request.isDraft() ? PostStatus.DRAFT : PostStatus.PUBLISHED)
                 .tags(resolveTags(request.getTags()))
@@ -383,8 +384,7 @@ public class PostService {
      *                      draft the caller may not see
      */
     public Post loadReadable(String slug) {
-        Post post = postRepository.findBySlug(slug)
-                .orElseThrow(PostService::notFound);
+        Post post = find(slug);
         requireReadable(post);
         return post;
     }
@@ -404,18 +404,25 @@ public class PostService {
 
     /**
      * Loads a post whose discussion the caller may read: a readable post, or
-     * a public one whose author's account is pending deletion. The result is
+     * a public one whose author's account is pending deletion or erased. The result is
      * for reaching the comments only; nothing of the post itself may be shown.
      *
      * @throws AppException HTTP 404 if the caller may not read the discussion
      */
     Post loadDiscussion(String slug) {
-        return requireDiscussion(postRepository.findBySlug(slug).orElseThrow(PostService::notFound));
+        return requireDiscussion(find(slug));
     }
 
     /** Like {@link #loadDiscussion(String)}, by id. */
     Post loadDiscussion(Long id) {
         return requireDiscussion(postRepository.findById(id).orElseThrow(PostService::notFound));
+    }
+
+    /** The post with this slug, or the erased one that had it. */
+    private Post find(String slug) {
+        return postRepository.findBySlug(slug)
+                .or(() -> postRepository.findByErasedSlugHash(SlugUtil.hash(slug)))
+                .orElseThrow(PostService::notFound);
     }
 
     private static Post requireDiscussion(Post post) {
@@ -436,7 +443,7 @@ public class PostService {
 
     /**
      * Deleted posts and other users' drafts (except for admins) read as 404,
-     * public posts of an account pending deletion as 410.
+     * public posts of an account pending deletion or erased as 410.
      */
     private static void requireReadable(Post post) {
         if (post.getAuthor().isPendingDeletion()) {

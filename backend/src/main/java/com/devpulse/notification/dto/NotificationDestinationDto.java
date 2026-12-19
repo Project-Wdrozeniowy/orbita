@@ -14,7 +14,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Schema(description = "The discussion a comment notification leads to, as its recipient may read it now. When it is "
-        + "not available, postSlug and commentId are null and unavailableReason says why.")
+        + "not available, postSlug and commentId are null and unavailableReason says why. "
+        + "When only the author of the comment is gone, it is available without a commentId.")
 public class NotificationDestinationDto {
 
     /** Why a destination cannot be opened. */
@@ -32,7 +33,8 @@ public class NotificationDestinationDto {
             example = "how-to-use-spring-boot", nullable = true)
     private String postSlug;
 
-    @Schema(description = "ID of the comment to scroll to on that post; null when unavailable", example = "55",
+    @Schema(description = "ID of the comment to scroll to on that post; null when unavailable or when the "
+            + "comment's author deleted their account", example = "55",
             nullable = true)
     private Long commentId;
 

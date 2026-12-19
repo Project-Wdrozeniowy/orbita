@@ -1,6 +1,10 @@
 package com.devpulse.forum.util;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.function.Predicate;
 
@@ -41,6 +45,16 @@ public final class SlugUtil {
             normalized = normalized.substring(0, MAX_LENGTH);
         }
         return normalized;
+    }
+
+    /** The SHA-256 of a slug in hex, which is all that is kept of the slug of an erased post. */
+    public static String hash(String slug) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(slug.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**

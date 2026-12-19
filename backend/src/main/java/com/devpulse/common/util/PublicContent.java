@@ -6,10 +6,16 @@ package com.devpulse.common.util;
  */
 public final class PublicContent {
 
+    /**
+     * Username of the placeholder that owns what is left of erased accounts.
+     * Too short to be registered.
+     */
+    public static final String ERASED_ACCOUNT = "-";
+
     private PublicContent() {
     }
 
-    /** The author of the row has not asked for the deletion of their account. */
+    /** The author of the row has not asked for the deletion of their account, and it was not erased. */
     public static String authorShown(String table) {
         return table + ".user_id NOT IN (SELECT id FROM users WHERE deletion_deadline IS NOT NULL)";
     }

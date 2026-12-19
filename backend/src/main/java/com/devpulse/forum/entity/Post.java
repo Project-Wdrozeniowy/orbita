@@ -53,6 +53,10 @@ public class Post {
     @Column(nullable = false, unique = true, length = 300)
     private String slug;
 
+    /** SHA-256 of the slug the post had before its author's account was erased; {@code null} otherwise. */
+    @Column(name = "erased_slug_hash", length = 64, unique = true, insertable = false, updatable = false)
+    private String erasedSlugHash;
+
     @Column(nullable = false, columnDefinition = "text")
     private String content;
 

@@ -30,6 +30,12 @@ public interface PostRepository extends JpaRepository<Post, Long>, JpaSpecificat
     @EntityGraph(attributePaths = {"author", "category", "tags"})
     Optional<Post> findBySlug(String slug);
 
+    /** A post of an erased account by the {@link com.devpulse.forum.util.SlugUtil#hash hash} of its old slug. */
+    @EntityGraph(attributePaths = {"author", "category", "tags"})
+    Optional<Post> findByErasedSlugHash(String hash);
+
+    boolean existsByErasedSlugHash(String hash);
+
     /** Lock the post itself without locking nullable joins or its tag collection. */
     @Query(value = "SELECT id FROM posts WHERE slug = :slug FOR UPDATE", nativeQuery = true)
     Optional<Long> lockIdBySlug(@Param("slug") String slug);

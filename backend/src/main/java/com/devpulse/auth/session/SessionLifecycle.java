@@ -92,6 +92,27 @@ public class SessionLifecycle {
         clearLegacyCookie(response);
     }
 
+    /** Deletes every session signed in to the account, on all devices. */
+    @Transactional
+    public void endAll(long userId) {
+        // The stored principal contains the id. The same bytes can occur by chance, so the principal decides.
+        jdbc.queryForList("""
+                SELECT DISTINCT s.session_id FROM spring_session s
+                JOIN spring_session_attributes a ON a.session_primary_id = s.primary_id
+                WHERE a.attribute_name = ? AND position(int8send(?) IN a.attribute_bytes) > 0
+                """, String.class, HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, userId)
+                .stream().filter(id -> belongsTo(userId, sessions.findById(id))).forEach(sessions::deleteById);
+    }
+
+    private static boolean belongsTo(long userId, Session session) {
+        return session != null
+                && session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
+                        instanceof org.springframework.security.core.context.SecurityContext context
+                && context.getAuthentication() != null
+                && context.getAuthentication().getPrincipal() instanceof SessionPrincipal principal
+                && principal.userId() == userId;
+    }
+
     private String lockBrowser(HttpServletRequest request) {
         var session = request.getSession(false);
         Object browser = session == null ? null

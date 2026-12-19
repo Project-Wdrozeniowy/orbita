@@ -55,6 +55,8 @@ GET `/forum/posts/{slug}/comments` of such a public post still returns other
 people's comments, but takes no new comments or votes. The account's own comments
 read as deleted placeholders. Notifications leave out the name and the post title.
 
+The permanent erasure is described in [account deletion](account-deletion.md).
+
 ## Authentication and CSRF
 
 1. Read `GET /api/users/me` to restore presentation from an existing session.

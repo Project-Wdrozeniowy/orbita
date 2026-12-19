@@ -8,13 +8,13 @@
 import type { NotificationDestinationDtoUnavailableReason } from './notificationDestinationDtoUnavailableReason.dto';
 
 /**
- * The discussion a comment notification leads to, as its recipient may read it now. When it is not available, postSlug and commentId are null and unavailableReason says why.
+ * The discussion a comment notification leads to, as its recipient may read it now. When it is not available, postSlug and commentId are null and unavailableReason says why. When only the author of the comment is gone, it is available without a commentId.
  */
 export interface NotificationDestinationDto {
   /** Whether the recipient can open the discussion now */
   available: boolean;
   /**
-   * ID of the comment to scroll to on that post; null when unavailable
+   * ID of the comment to scroll to on that post; null when unavailable or when the comment's author deleted their account
    * @nullable
    */
   commentId: number | null;

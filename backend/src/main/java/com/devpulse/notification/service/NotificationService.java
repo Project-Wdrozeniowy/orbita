@@ -49,8 +49,9 @@ import static com.devpulse.forum.security.ForumAuthorities.isUser;
  * deleted or a draft the recipient may not read, and the comment must still be
  * visible. Otherwise the destination is unavailable and names no post or
  * comment. A discussion stays reachable when only its post is hidden because
- * the author's account is pending deletion; whatever names a hidden account or
- * its post is left out. The comments of a page are resolved in one query.
+ * the author's account is pending deletion or erased, and a comment by such an
+ * account leads to its discussion; whatever names the account or its post is
+ * left out. The comments of a page are resolved in one query.
  */
 @Service
 @RequiredArgsConstructor
@@ -178,7 +179,10 @@ public class NotificationService {
         if (!mayRead(comment, caller)) {
             return NotificationDestinationDto.unavailable(UnavailableReason.POST_UNAVAILABLE);
         }
-        if (comment.commentStatus() != CommentStatus.VISIBLE || comment.commentAuthorHidden()) {
+        if (comment.commentAuthorHidden() && comment.commentStatus() != CommentStatus.HIDDEN) {
+            return NotificationDestinationDto.at(comment.postSlug(), null);
+        }
+        if (comment.commentStatus() != CommentStatus.VISIBLE) {
             return NotificationDestinationDto.unavailable(UnavailableReason.COMMENT_UNAVAILABLE);
         }
         return NotificationDestinationDto.at(comment.postSlug(), comment.commentId());

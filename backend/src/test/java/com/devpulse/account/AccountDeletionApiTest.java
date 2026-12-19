@@ -168,8 +168,9 @@ class AccountDeletionApiTest extends AccountApiTestBase {
         assertThat(JsonPath.<String>read(notifications, "$.content[0].senderUsername")).isEqualTo("third-" + run);
         assertThat(JsonPath.<Integer>read(notifications, "$.content[0].destination.commentId"))
                 .isEqualTo((int) thirdReply);
-        assertThat(JsonPath.<String>read(notifications, "$.content[1].destination.unavailableReason"))
-                .isEqualTo("COMMENT_UNAVAILABLE");
+        assertThat(JsonPath.<Object>read(notifications, "$.content[1].destination.commentId")).isNull();
+        assertThat(JsonPath.<String>read(notifications, "$.content[1].destination.postSlug"))
+                .as("a comment by the owner leads to its discussion").isEqualTo(ownPost);
         String comments = other.read("/users/me/comments").getContentAsString();
         assertThat(comments).contains("reply by other " + run, ownPost).doesNotContain("Owned " + run);
         assertThat(other.read("/users/me/subscriptions").getContentAsString()).doesNotContain(ownerName, ownPost);

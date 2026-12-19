@@ -250,14 +250,14 @@ public class AnalyticsRepository {
     public PlatformTotals platformTotals() {
         return jdbc.queryForObject("""
                 SELECT
-                  (SELECT count(*) FROM users) AS users,
+                  (SELECT count(*) FROM users WHERE username <> '%3$s') AS users,
                   (SELECT count(*) FROM users WHERE status = 'ACTIVE') AS active_users,
                   (SELECT count(*) FROM posts WHERE %1$s) AS posts,
                   (SELECT count(*) FROM comments WHERE %2$s) AS comments,
                   (SELECT count(*) FROM votes) AS votes,
                   (SELECT count(*) FROM categories) AS categories,
                   (SELECT count(*) FROM tags) AS tags
-                """.formatted(PUBLIC_POST, VISIBLE_COMMENT),
+                """.formatted(PUBLIC_POST, VISIBLE_COMMENT, PublicContent.ERASED_ACCOUNT),
                 (rs, row) -> new PlatformTotals(rs.getLong("users"), rs.getLong("active_users"), rs.getLong("posts"),
                         rs.getLong("comments"), rs.getLong("votes"), rs.getLong("categories"), rs.getLong("tags")));
     }
