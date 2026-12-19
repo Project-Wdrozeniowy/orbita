@@ -31,6 +31,10 @@ only for a dedicated demo database. It is separate from the small fixtures the E
   - locked posts, which do count;
   - hidden and deleted comments, which do not count;
   - comments on hidden posts.
+- **Profile summaries:** `demo_ana` publishes its analytics summary. Every other account keeps the
+  private default, `demo_ben` among them. `demo_cleo` is the account to publish and revoke with. A
+  revoked summary is stored like one that was never published, so the check goes through the
+  change itself.
 - **Labels:** display names end with `(synthetic)` and post titles start with `[Demo]`. Slugs
   are `demo-<days before anchor>-<n>`.
 - **Counters:** consistent with the data, as the application keeps them: view, comment and vote
@@ -42,8 +46,9 @@ The loader changes nothing and exits with an error unless all of these hold:
 
 1. The database name ends with `_demo`.
 2. The same name is passed as `-v confirm=<name>`.
-3. Flyway has migrated the database to V11 or later.
-4. Every account in it has an `@demo.orbita.invalid` address.
+3. Flyway has migrated the database to V13 or later.
+4. Every account in it has an `@demo.orbita.invalid` address. The placeholder `-`, which keeps the
+   discussions of erased accounts, is allowed.
 
 Because of the last rule, the loader never deletes a real account. If someone registered during a
 demo, reset by recreating the database (below).
@@ -98,7 +103,15 @@ It checks:
 - the 7- and 30-day public activity rows and totals;
 - the number of public posts in the feed;
 - the counters of the most opened posts;
-- that draft and deleted controls stay hidden.
+- that draft and deleted controls stay hidden;
+- the public comparison of both windows: posts, comments and openings;
+- the posts per category;
+- the daily own activity and the own posts of `demo_ben`, whose summary is private;
+- the summary of `demo_ana`, which is public, of `demo_ben`, which answers 404, and of `demo_cleo`
+  before publishing, while published and after revoking.
+
+It signs in with the demo password, changes only the summary preference of `demo_cleo` and ends with
+it private again. On an instance without the dataset the sign-in fails and nothing is written.
 
 It exits with 1 on any mismatch.
 
@@ -161,6 +174,39 @@ are those of the public activity: published and locked posts, visible comments o
 | `demo-3-0`        |                     40 |
 | `demo-34-0`       |                     25 |
 | `demo-3-1`        |                      5 |
+
+| Opening comparison       | Openings of public posts |
+| ------------------------ | -----------------------: |
+| Last 7 days (0-6)        |                      102 |
+| Previous 7 days (7-13)   |                       25 |
+| Last 30 days (0-29)      |                      234 |
+| Previous 30 days (30-59) |                      207 |
+
+| Account     | Own posts, 7 / 30 days | Own comments, 7 / 30 days | Public summary, 30 days (posts / comments) |
+| ----------- | ---------------------: | ------------------------: | -----------------------------------------: |
+| `demo_ana`  |                  3 / 9 |                     1 / 5 |                                      9 / 5 |
+| `demo_ben`  |                  2 / 7 |                    4 / 11 |                                     7 / 11 |
+| `demo_cleo` |                 3 / 10 |                     5 / 9 |                                     10 / 9 |
+
+| Own posts of `demo_ben`, 30 days | Status    | Openings, window / total | Comments, window / total | Votes up / down |
+| -------------------------------- | --------- | -----------------------: | -----------------------: | --------------: |
+| `demo-3-8`                       | DRAFT     |                    0 / 0 |                    0 / 0 |           0 / 0 |
+| `demo-3-0`                       | PUBLISHED |                  40 / 40 |                    2 / 2 |           2 / 1 |
+| `demo-5-2`                       | PUBLISHED |                    3 / 3 |                    3 / 3 |           2 / 0 |
+| `demo-13-2`                      | PUBLISHED |                    1 / 1 |                    2 / 2 |           3 / 1 |
+| `demo-19-0`                      | PUBLISHED |                    5 / 5 |                    3 / 3 |           2 / 1 |
+| `demo-21-2`                      | PUBLISHED |                    4 / 4 |                    3 / 3 |           2 / 1 |
+| `demo-27-0`                      | PUBLISHED |                    3 / 3 |                    2 / 2 |           2 / 1 |
+| `demo-29-2`                      | PUBLISHED |                    2 / 2 |                    3 / 3 |           2 / 0 |
+| `demo-34-3`                      | PUBLISHED |                    0 / 3 |                    0 / 2 |           2 / 1 |
+| `demo-35-0`                      | PUBLISHED |                    0 / 1 |                    0 / 3 |           2 / 1 |
+
+The last table shows the ten newest posts. An own comment counts on any post, while the public summary
+counts only comments on public posts. Openings and comments in the window also count on older posts.
+
+These windows are whole days. `GET /api/analytics/public/comparison` ends its current window at the
+time of the request and takes the same length before it, so its previous window starts during a day and
+its figures change with the hour. The check computes them for the exact window in the response.
 
 Openings are measured from 00:00 UTC of the first synthetic day: the loader sets the collection start
 in `analytics_collection_starts`, so an author's daily openings (`GET /api/analytics/me/posts/{id}/openings`)

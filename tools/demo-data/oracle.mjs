@@ -13,6 +13,10 @@ export const CATEGORIES = ['ai', 'gaming', 'politics', 'science', 'business', 'e
 export const MEMBERS = 10;
 export const ACCOUNTS = MEMBERS + 1;
 
+export const MINUTE = 60 * 1000;
+export const HOUR = 60 * MINUTE;
+export const DAY = 24 * HOUR;
+
 const postsOn = (k) => {
   if (QUIET_DAYS.has(k)) return 0;
   if (k === 3) return 9;
@@ -33,7 +37,17 @@ const openingsOf = (k, j) => {
   return 1 + ((k + j) % 5);
 };
 
-/** Every post with what the loader derives from it; `k` is days before the anchor. */
+/** Member numbers and names of the profile summary controls: published, private, published and revoked. */
+export const PROFILE_CONTROLS = [
+  [1, 'demo_ana'],
+  [2, 'demo_ben'],
+  [3, 'demo_cleo'],
+];
+
+/**
+ * Every post with what the loader derives from it; `k` is days before the anchor.
+ * `at` and `openingTimes` are milliseconds after 00:00 UTC of the anchor day, so they are negative.
+ */
 export function posts() {
   const result = [];
   for (let k = FIRST_DAY; k <= LAST_DAY; k++) {
@@ -43,6 +57,7 @@ export function posts() {
       const author = 1 + ((k * 3 + j) % 8);
       const category = (k + 2 * j) % 8;
       const comments = [];
+      const openingTimes = [];
       if (status !== 'DRAFT') {
         for (let i = 0; i < (k + 3 * j) % 4; i++) {
           const day = k - i;
@@ -50,13 +65,14 @@ export function posts() {
           const n = k + j + i;
           comments.push({
             day,
+            author: 1 + ((n + 4) % 10),
+            at: -day * DAY + 15 * HOUR + (i * 13 + j * 3) * MINUTE,
             status: n % 13 === 0 ? 'HIDDEN' : n % 17 === 5 ? 'DELETED' : 'VISIBLE',
           });
         }
       }
       let votes = 0;
       let score = 0;
-      let openings = 0;
       if (isPublic) {
         for (let v = 1; v <= MEMBERS; v++) {
           if (v === author || (k * j + v) % 3 !== 0) continue;
@@ -64,7 +80,8 @@ export function posts() {
           score += (k + v) % 4 === 0 ? -1 : 1;
         }
         for (let t = 0; t < openingsOf(k, j); t++) {
-          if (k - (t % 3) >= FIRST_DAY) openings++;
+          const day = k - (t % 3);
+          if (day >= FIRST_DAY) openingTimes.push(-day * DAY + 16 * HOUR + t * MINUTE);
         }
       }
       result.push({
@@ -73,11 +90,14 @@ export function posts() {
         slug: `demo-${k}-${j}`,
         status,
         isPublic,
+        author,
+        at: -k * DAY + 6 * HOUR + j * 47 * MINUTE,
         category: category === 0 ? null : CATEGORIES[category - 1],
         comments,
         votes,
         score,
-        openings,
+        openings: openingTimes.length,
+        openingTimes,
       });
     }
   }
@@ -114,6 +134,59 @@ export function categoryCounts(days, all = posts()) {
     if (post.isPublic && post.k < days) counts.set(post.category, counts.get(post.category) + 1);
   }
   return counts;
+}
+
+const visible = (comment) => comment.status === 'VISIBLE';
+
+/** Public posts, visible comments on them and their openings from `start` (inclusive) to `end`. */
+export function publicBetween(start, end, all = posts()) {
+  const inside = (at) => at >= start && at < end;
+  const shown = all.filter((post) => post.isPublic);
+  return {
+    posts: shown.filter((post) => inside(post.at)).length,
+    comments: shown.flatMap((post) => post.comments).filter((c) => visible(c) && inside(c.at))
+      .length,
+    openings: shown.flatMap((post) => post.openingTimes).filter(inside).length,
+  };
+}
+
+/** A member's own activity on a day: public posts, and visible comments on any post (204's rules). */
+export function ownDay(member, k, all = posts()) {
+  return {
+    posts: all.filter((post) => post.isPublic && post.author === member && post.k === k).length,
+    comments: all
+      .flatMap((post) => post.comments)
+      .filter((c) => visible(c) && c.author === member && c.day === k).length,
+  };
+}
+
+/** A member's public summary of the last `days` days; unlike 204's, only comments on public posts. */
+export function profileSummary(member, days, all = posts()) {
+  const shown = all.filter((post) => post.isPublic);
+  return {
+    posts: shown.filter((post) => post.author === member && post.k < days).length,
+    comments: shown
+      .flatMap((post) => post.comments)
+      .filter((c) => visible(c) && c.author === member && c.day < days).length,
+  };
+}
+
+/** A member's posts with the response in the last `days` days (205's rules), newest first. */
+export function ownPosts(member, days, all = posts()) {
+  return all
+    .filter((post) => post.author === member && post.status !== 'DELETED')
+    .sort((a, b) => b.at - a.at)
+    .map((post) => ({
+      slug: post.slug,
+      status: post.status,
+      openingsInWindow: post.openingTimes.filter((at) => at >= -(days - 1) * DAY).length,
+      commentsInWindow: post.comments.filter((c) => visible(c) && c.day < days).length,
+      currentVoteScore: post.score,
+      currentUpvotes: (post.votes + post.score) / 2,
+      currentDownvotes: (post.votes - post.score) / 2,
+      totalOpenings: post.openings,
+      totalComments: post.comments.filter(visible).length,
+    }));
 }
 
 /** Row counts the loader prints when it finishes. */
@@ -184,6 +257,46 @@ function markdown() {
   lines.push('| Most opened posts | Openings (`viewCount`) |', '| --- | ---: |');
   for (const post of [...all].sort((a, b) => b.openings - a.openings).slice(0, 3)) {
     lines.push(`| \`${post.slug}\` | ${post.openings} |`);
+  }
+  lines.push('');
+
+  lines.push(
+    '| Opening comparison | Openings of public posts |',
+    '| --- | ---: |',
+    `| Last 7 days (0-6) | ${publicBetween(-6 * DAY, DAY, all).openings} |`,
+    `| Previous 7 days (7-13) | ${publicBetween(-13 * DAY, -6 * DAY, all).openings} |`,
+    `| Last 30 days (0-29) | ${publicBetween(-29 * DAY, DAY, all).openings} |`,
+    `| Previous 30 days (30-59) | ${publicBetween(-59 * DAY, -29 * DAY, all).openings} |`,
+    ''
+  );
+
+  lines.push(
+    '| Account | Own posts, 7 / 30 days | Own comments, 7 / 30 days | Public summary, 30 days (posts / comments) |',
+    '| --- | ---: | ---: | ---: |'
+  );
+  for (const [member, name] of PROFILE_CONTROLS) {
+    const own = (days) =>
+      Array.from({ length: days }, (_, k) => ownDay(member, k, all)).reduce((sum, day) => ({
+        posts: sum.posts + day.posts,
+        comments: sum.comments + day.comments,
+      }));
+    const summary = profileSummary(member, 30, all);
+    lines.push(
+      `| \`${name}\` | ${own(7).posts} / ${own(30).posts} | ${own(7).comments} / ${own(30).comments} | ` +
+        `${summary.posts} / ${summary.comments} |`
+    );
+  }
+  lines.push('');
+
+  lines.push(
+    '| Own posts of `demo_ben`, 30 days | Status | Openings, window / total | Comments, window / total | Votes up / down |',
+    '| --- | --- | ---: | ---: | ---: |'
+  );
+  for (const post of ownPosts(2, 30, all).slice(0, 10)) {
+    lines.push(
+      `| \`${post.slug}\` | ${post.status} | ${post.openingsInWindow} / ${post.totalOpenings} | ` +
+        `${post.commentsInWindow} / ${post.totalComments} | ${post.currentUpvotes} / ${post.currentDownvotes} |`
+    );
   }
   return lines.join('\n');
 }
