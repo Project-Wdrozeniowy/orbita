@@ -29,6 +29,13 @@ erDiagram
         timestamptz updated_at
     }
 
+    author_follows {
+        bigint follower_id FK
+        bigint author_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
     activity_events {
         bigserial id PK
         bigint user_id FK
@@ -44,5 +51,7 @@ erDiagram
     users ||--o{ notifications : "receives"
     users o|--o{ notifications : "sends"
     users ||--o{ post_subscriptions : "subscribes"
+    users ||--o{ author_follows : "follows"
+    users ||--o{ author_follows : "is followed by"
     users o|--o{ activity_events : "generates"
     posts ||--o{ post_subscriptions : "subscribed by"

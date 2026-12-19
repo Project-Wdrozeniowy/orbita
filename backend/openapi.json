@@ -56,6 +56,9 @@
   }, {
     "description" : "Public data-processing information",
     "name" : "Privacy"
+  }, {
+    "description" : "Follow authors and list the authors you follow",
+    "name" : "Users – Follows"
   } ],
   "paths" : {
     "/admin/ping" : {
@@ -3650,6 +3653,169 @@
         "tags" : [ "Users" ]
       }
     },
+    "/users/{username}/follow" : {
+      "delete" : {
+        "description" : "Repeating it is safe. It also works for an author who is not available any more.",
+        "operationId" : "unfollowAuthor",
+        "parameters" : [ {
+          "description" : "Username of the author",
+          "example" : "johndoe",
+          "in" : "path",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The caller does not follow the author"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not authenticated"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CSRF validation failed or access is forbidden"
+          }
+        },
+        "security" : [ {
+          "csrfToken" : [ ],
+          "sessionAuth" : [ ]
+        } ],
+        "summary" : "Unfollow an author",
+        "tags" : [ "Users – Follows" ]
+      },
+      "get" : {
+        "description" : "Always false for the caller's own account.",
+        "operationId" : "getFollowState",
+        "parameters" : [ {
+          "description" : "Username of the author",
+          "example" : "johndoe",
+          "in" : "path",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FollowStateDto"
+                }
+              }
+            },
+            "description" : "Current state"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not authenticated"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No active account with this username, so it cannot be followed"
+          }
+        },
+        "security" : [ {
+          "sessionAuth" : [ ]
+        } ],
+        "summary" : "Get whether I follow an author",
+        "tags" : [ "Users – Follows" ]
+      },
+      "put" : {
+        "description" : "Repeating it is safe.",
+        "operationId" : "followAuthor",
+        "parameters" : [ {
+          "description" : "Username of the author",
+          "example" : "johndoe",
+          "in" : "path",
+          "name" : "username",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The caller follows the author"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "The caller's own account"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not authenticated"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CSRF validation failed or access is forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "No active account with this username"
+          }
+        },
+        "security" : [ {
+          "csrfToken" : [ ],
+          "sessionAuth" : [ ]
+        } ],
+        "summary" : "Follow an author",
+        "tags" : [ "Users – Follows" ]
+      }
+    },
     "/analytics/me/activity" : {
       "get" : {
         "description" : "The caller's own published or locked posts and visible comments, per UTC day, for the last 7 or 30 UTC days ending with the current, still partial day. Records count as they are now, by creation time, with the rules of GET /analytics/me: drafts, deleted posts and hidden or deleted comments are left out, also from the days they were created on. Days that ended before the caller's history started (collectedFrom) have measured false and null counts; a measured quiet day has 0. Window sums are not all-time totals, and votes are not part of the series. The series is always the caller's, whatever their public profile summary setting; no parameter selects another member.",
@@ -3960,6 +4126,72 @@
         } ],
         "summary" : "List my comments",
         "tags" : [ "Forum – Comments" ]
+      }
+    },
+    "/users/me/follows" : {
+      "get" : {
+        "description" : "Authors with an active account, most recently followed first. Discussions the caller watches are not part of it; see GET /users/me/subscriptions.",
+        "operationId" : "listFollowedAuthors",
+        "parameters" : [ {
+          "description" : "Page number (0-based)",
+          "example" : 0,
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "description" : "Page size, 1 to 50",
+          "example" : 20,
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedResponseUserSummaryDto"
+                }
+              }
+            },
+            "description" : "Followed authors returned"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Invalid pagination"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not authenticated"
+          }
+        },
+        "security" : [ {
+          "sessionAuth" : [ ]
+        } ],
+        "summary" : "List the authors I follow",
+        "tags" : [ "Users – Follows" ]
       }
     }
   },
@@ -4404,6 +4636,17 @@
           }
         },
         "required" : [ "state" ]
+      },
+      "FollowStateDto" : {
+        "type" : "object",
+        "description" : "Whether the caller follows the author",
+        "properties" : {
+          "following" : {
+            "type" : "boolean",
+            "description" : "True while the caller follows the author"
+          }
+        },
+        "required" : [ "following" ]
       },
       "MyProfileDto" : {
         "type" : "object",

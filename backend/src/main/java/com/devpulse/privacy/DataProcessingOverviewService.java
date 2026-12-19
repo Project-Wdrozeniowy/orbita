@@ -35,13 +35,13 @@ class DataProcessingOverviewService {
             List.of("Comments you deleted or a moderator hid are not in the list of your own comments."));
 
     private static final Category INTERACTIONS = new Category("interactions",
-            "Support voting, discussion subscriptions, notifications and activity summaries.",
-            List.of("Votes and their targets, post subscriptions, notifications and read status",
+            "Support voting, discussion subscriptions, following authors, notifications and activity summaries.",
+            List.of("Votes and their targets, post subscriptions, followed authors, notifications and read status",
                     "Counts and timestamps derived from forum activity"),
-            List.of("Public scores and eligible activity aggregates", "Own activity and subscriptions for the account owner",
+            List.of("Public scores and eligible activity aggregates", "Own activity, subscriptions and followed authors for the account owner",
                     "Notifications for their recipients", "Aggregate statistics for authorized staff"),
-            List.of(NO_AUTOMATIC_EXPIRY, "Removing a vote or unsubscribing removes the corresponding active record."),
-            List.of("Change or retract your vote, subscribe or unsubscribe, and manage your notifications."),
+            List.of(NO_AUTOMATIC_EXPIRY, "Removing a vote, unsubscribing or unfollowing removes the corresponding active record."),
+            List.of("Change or retract your vote, subscribe or unsubscribe, follow or unfollow authors, and manage your notifications."),
             List.of("A full account-level voting history is unavailable."));
 
     private static final Category ANALYTICS_VISIBILITY = new Category("analytics-visibility",

@@ -48,6 +48,8 @@ import type { DataProcessingOverviewDto } from './models/dataProcessingOverviewD
 
 import type { DiscussionNotificationStateDto } from './models/discussionNotificationStateDto.dto';
 
+import type { FollowStateDto } from './models/followStateDto.dto';
+
 import type { GetActivityTrendParams } from './models/getActivityTrendParams.dto';
 
 import type { GetMyActivityTrendParams } from './models/getMyActivityTrendParams.dto';
@@ -72,6 +74,8 @@ import type { GetTrendingPostsParams } from './models/getTrendingPostsParams.dto
 
 import type { ListCommentsParams } from './models/listCommentsParams.dto';
 
+import type { ListFollowedAuthorsParams } from './models/listFollowedAuthorsParams.dto';
+
 import type { ListMyCommentsParams } from './models/listMyCommentsParams.dto';
 
 import type { ListNotificationsParams } from './models/listNotificationsParams.dto';
@@ -93,6 +97,8 @@ import type { PagedResponseNotificationDto } from './models/pagedResponseNotific
 import type { PagedResponseOwnCommentDto } from './models/pagedResponseOwnCommentDto.dto';
 
 import type { PagedResponsePostSummaryDto } from './models/pagedResponsePostSummaryDto.dto';
+
+import type { PagedResponseUserSummaryDto } from './models/pagedResponseUserSummaryDto.dto';
 
 import type { Ping200 } from './models/ping200.dto';
 
@@ -6278,6 +6284,303 @@ export const invalidatePublicProfile = async (
 };
 
 /**
+ * Repeating it is safe. It also works for an author who is not available any more.
+ * @summary Unfollow an author
+ */
+export const unfollowAuthor = (
+  username: string,
+  options?: SecondParameter<typeof orvalTransport>,
+  signal?: AbortSignal
+) => {
+  return orvalTransport<void>(
+    { url: `/users/${encodeURIComponent(String(username))}/follow`, method: 'DELETE', signal },
+    options
+  );
+};
+
+export const getUnfollowAuthorMutationKey = () => ['unfollowAuthor'] as const;
+
+export const getUnfollowAuthorMutationOptions = <
+  TError = ErrorType<ProblemDetail>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof unfollowAuthor>>,
+    TError,
+    UnfollowAuthorMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof orvalTransport>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof unfollowAuthor>>,
+  TError,
+  UnfollowAuthorMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUnfollowAuthorMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof unfollowAuthor>>,
+    UnfollowAuthorMutationVariables
+  > = (props) => {
+    const { username } = props ?? {};
+
+    return unfollowAuthor(username, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UnfollowAuthorMutationResult = NonNullable<Awaited<ReturnType<typeof unfollowAuthor>>>;
+
+export type UnfollowAuthorMutationError = ErrorType<ProblemDetail>;
+export type UnfollowAuthorMutationVariables = { username: string };
+
+/**
+ * @summary Unfollow an author
+ */
+export const useUnfollowAuthor = <TError = ErrorType<ProblemDetail>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof unfollowAuthor>>,
+      TError,
+      UnfollowAuthorMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseMutationResult<
+  Awaited<ReturnType<typeof unfollowAuthor>>,
+  TError,
+  UnfollowAuthorMutationVariables,
+  TContext
+> => {
+  return useMutation(getUnfollowAuthorMutationOptions(options), queryClient);
+};
+
+/**
+ * Always false for the caller's own account.
+ * @summary Get whether I follow an author
+ */
+export const getFollowState = (
+  username: string,
+  options?: SecondParameter<typeof orvalTransport>,
+  signal?: AbortSignal
+) => {
+  return orvalTransport<FollowStateDto>(
+    { url: `/users/${encodeURIComponent(String(username))}/follow`, method: 'GET', signal },
+    options
+  );
+};
+
+export const getGetFollowStateQueryKey = (username: string) => {
+  return [`/users/${username}/follow`] as const;
+};
+
+export const getGetFollowStateQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFollowState>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  username: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowState>>, TError, TData>>;
+    request?: SecondParameter<typeof orvalTransport>;
+  }
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFollowStateQueryKey(username);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFollowState>>> = ({ signal }) =>
+    getFollowState(username, requestOptions, signal);
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: username !== null && username !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getFollowState>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetFollowStateQueryResult = NonNullable<Awaited<ReturnType<typeof getFollowState>>>;
+export type GetFollowStateQueryError = ErrorType<ProblemDetail>;
+
+export function useGetFollowState<
+  TData = Awaited<ReturnType<typeof getFollowState>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  username: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowState>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFollowState>>,
+          TError,
+          Awaited<ReturnType<typeof getFollowState>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetFollowState<
+  TData = Awaited<ReturnType<typeof getFollowState>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  username: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowState>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFollowState>>,
+          TError,
+          Awaited<ReturnType<typeof getFollowState>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetFollowState<
+  TData = Awaited<ReturnType<typeof getFollowState>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  username: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowState>>, TError, TData>>;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary Get whether I follow an author
+ */
+
+export function useGetFollowState<
+  TData = Awaited<ReturnType<typeof getFollowState>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  username: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getFollowState>>, TError, TData>>;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetFollowStateQueryOptions(username, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Invalidates the {@link useGetFollowState} query
+ */
+export const invalidateGetFollowState = async (
+  queryClient: QueryClient,
+  username: string,
+  options?: InvalidateOptions
+): Promise<QueryClient> => {
+  await queryClient.invalidateQueries({ queryKey: getGetFollowStateQueryKey(username) }, options);
+
+  return queryClient;
+};
+
+/**
+ * Repeating it is safe.
+ * @summary Follow an author
+ */
+export const followAuthor = (
+  username: string,
+  options?: SecondParameter<typeof orvalTransport>,
+  signal?: AbortSignal
+) => {
+  return orvalTransport<void>(
+    { url: `/users/${encodeURIComponent(String(username))}/follow`, method: 'PUT', signal },
+    options
+  );
+};
+
+export const getFollowAuthorMutationKey = () => ['followAuthor'] as const;
+
+export const getFollowAuthorMutationOptions = <
+  TError = ErrorType<ProblemDetail>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof followAuthor>>,
+    TError,
+    FollowAuthorMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof orvalTransport>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof followAuthor>>,
+  TError,
+  FollowAuthorMutationVariables,
+  TContext
+> => {
+  const mutationKey = getFollowAuthorMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof followAuthor>>,
+    FollowAuthorMutationVariables
+  > = (props) => {
+    const { username } = props ?? {};
+
+    return followAuthor(username, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type FollowAuthorMutationResult = NonNullable<Awaited<ReturnType<typeof followAuthor>>>;
+
+export type FollowAuthorMutationError = ErrorType<ProblemDetail>;
+export type FollowAuthorMutationVariables = { username: string };
+
+/**
+ * @summary Follow an author
+ */
+export const useFollowAuthor = <TError = ErrorType<ProblemDetail>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof followAuthor>>,
+      TError,
+      FollowAuthorMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseMutationResult<
+  Awaited<ReturnType<typeof followAuthor>>,
+  TError,
+  FollowAuthorMutationVariables,
+  TContext
+> => {
+  return useMutation(getFollowAuthorMutationOptions(options), queryClient);
+};
+
+/**
  * The caller's own published or locked posts and visible comments, per UTC day, for the last 7 or 30 UTC days ending with the current, still partial day. Records count as they are now, by creation time, with the rules of GET /analytics/me: drafts, deleted posts and hidden or deleted comments are left out, also from the days they were created on. Days that ended before the caller's history started (collectedFrom) have measured false and null counts; a measured quiet day has 0. Window sums are not all-time totals, and votes are not part of the series. The series is always the caller's, whatever their public profile summary setting; no parameter selects another member.
  * @summary Get my daily posts and comments
  */
@@ -6673,6 +6976,153 @@ export const invalidateListMyComments = async (
   options?: InvalidateOptions
 ): Promise<QueryClient> => {
   await queryClient.invalidateQueries({ queryKey: getListMyCommentsQueryKey(params) }, options);
+
+  return queryClient;
+};
+
+/**
+ * Authors with an active account, most recently followed first. Discussions the caller watches are not part of it; see GET /users/me/subscriptions.
+ * @summary List the authors I follow
+ */
+export const listFollowedAuthors = (
+  params?: ListFollowedAuthorsParams,
+  options?: SecondParameter<typeof orvalTransport>,
+  signal?: AbortSignal
+) => {
+  return orvalTransport<PagedResponseUserSummaryDto>(
+    { url: `/users/me/follows`, method: 'GET', params, signal },
+    options
+  );
+};
+
+export const getListFollowedAuthorsQueryKey = (params?: ListFollowedAuthorsParams) => {
+  return [`/users/me/follows`, ...(params ? [params] : [])] as const;
+};
+
+export const getListFollowedAuthorsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listFollowedAuthors>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  params?: ListFollowedAuthorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFollowedAuthors>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof orvalTransport>;
+  }
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListFollowedAuthorsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listFollowedAuthors>>> = ({ signal }) =>
+    listFollowedAuthors(params, requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listFollowedAuthors>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListFollowedAuthorsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listFollowedAuthors>>
+>;
+export type ListFollowedAuthorsQueryError = ErrorType<ProblemDetail>;
+
+export function useListFollowedAuthors<
+  TData = Awaited<ReturnType<typeof listFollowedAuthors>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  params: undefined | ListFollowedAuthorsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFollowedAuthors>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowedAuthors>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowedAuthors>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFollowedAuthors<
+  TData = Awaited<ReturnType<typeof listFollowedAuthors>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  params?: ListFollowedAuthorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFollowedAuthors>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listFollowedAuthors>>,
+          TError,
+          Awaited<ReturnType<typeof listFollowedAuthors>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useListFollowedAuthors<
+  TData = Awaited<ReturnType<typeof listFollowedAuthors>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  params?: ListFollowedAuthorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFollowedAuthors>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * @summary List the authors I follow
+ */
+
+export function useListFollowedAuthors<
+  TData = Awaited<ReturnType<typeof listFollowedAuthors>>,
+  TError = ErrorType<ProblemDetail>,
+>(
+  params?: ListFollowedAuthorsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listFollowedAuthors>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof orvalTransport>;
+  },
+  queryClient?: QueryClient
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListFollowedAuthorsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Invalidates the {@link useListFollowedAuthors} query
+ */
+export const invalidateListFollowedAuthors = async (
+  queryClient: QueryClient,
+  params?: ListFollowedAuthorsParams,
+  options?: InvalidateOptions
+): Promise<QueryClient> => {
+  await queryClient.invalidateQueries(
+    { queryKey: getListFollowedAuthorsQueryKey(params) },
+    options
+  );
 
   return queryClient;
 };

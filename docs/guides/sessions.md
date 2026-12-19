@@ -73,26 +73,27 @@ OPTIONS is safe. Unsafe operations always require CSRF. Public reads accept a
 valid session where implemented (for example `myVote`); invalid sessions browse
 as guests. Existing service ownership checks remain authoritative.
 
-| Operations                                                                                                                                | Access and ownership                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| GET `/auth/csrf`; POST `/auth/register`, `/auth/login`, `/auth/logout`                                                                    | Public; unsafe operations require CSRF                                |
-| GET `/forum/categories`, `/forum/categories/{slug}`, `/forum/posts`, `/forum/posts/{slug}`, `/forum/posts/{slug}/comments`, `/forum/tags` | Public/optional authentication                                        |
-| GET `/search`, `/recommendations/posts`, `/recommendations/tags`, `/analytics/trending-posts`, `/users/{username}`                        | Public; `/users/me` takes precedence over the public username matcher |
-| GET/PATCH `/users/me`; POST `/users/me/password`; GET `/users/me/subscriptions`, `/users/me/comments`                                     | Current authenticated account only                                    |
-| GET/PUT `/users/me/analytics-visibility`                                                                                                  | Current authenticated account only; PUT requires CSRF                 |
-| GET/HEAD `/analytics/public/profiles/{username}/summary`                                                                                  | Public for active accounts with publication enabled                   |
-| GET/HEAD `/privacy/data-processing`                                                                                                       | Public processing metadata                                            |
-| POST `/forum/posts`                                                                                                                       | Authenticated; existing category/content validation                   |
-| PATCH/DELETE `/forum/posts/{slug}`                                                                                                        | Author, ADMIN or MODERATOR via PostSecurity                           |
-| PATCH `/forum/posts/{slug}/pin`                                                                                                           | ADMIN or MODERATOR                                                    |
-| POST/PATCH/DELETE `/forum/categories[/{slug}]`                                                                                            | ADMIN                                                                 |
-| POST `/forum/posts/{slug}/comments`; PATCH/DELETE `/forum/comments/{id}`                                                                  | Authenticated; existing author/moderation checks for mutation         |
-| POST `/forum/votes`; DELETE `/forum/votes/{id}`                                                                                           | Authenticated; vote owner rules                                       |
-| GET/PUT/DELETE `/forum/posts/{slug}/subscription`                                                                                         | Authenticated; current user's discussion notification state           |
-| GET `/notifications`; PATCH `/notifications/read-all`, `/notifications/{id}/read`; DELETE `/notifications/{id}`                           | Authenticated recipient only                                          |
-| POST `/ai/suggest-tags`; GET `/analytics/me`, `/analytics/me/activity`, `/analytics/me/posts`                                             | Authenticated; existing service validation                            |
-| GET `/analytics/posts/{id}`                                                                                                               | ADMIN or MODERATOR                                                    |
-| GET `/analytics/summary`, `/analytics/trends`, `/admin/ping`                                                                              | ADMIN                                                                 |
+| Operations                                                                                                                                | Access and ownership                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| GET `/auth/csrf`; POST `/auth/register`, `/auth/login`, `/auth/logout`                                                                    | Public; unsafe operations require CSRF                                    |
+| GET `/forum/categories`, `/forum/categories/{slug}`, `/forum/posts`, `/forum/posts/{slug}`, `/forum/posts/{slug}/comments`, `/forum/tags` | Public/optional authentication                                            |
+| GET `/search`, `/recommendations/posts`, `/recommendations/tags`, `/analytics/trending-posts`, `/users/{username}`                        | Public; `/users/me` takes precedence over the public username matcher     |
+| GET/PATCH `/users/me`; POST `/users/me/password`; GET `/users/me/subscriptions`, `/users/me/comments`                                     | Current authenticated account only                                        |
+| GET/PUT/DELETE `/users/{username}/follow`; GET `/users/me/follows`                                                                        | Authenticated; current user's own follows; unsafe operations require CSRF |
+| GET/PUT `/users/me/analytics-visibility`                                                                                                  | Current authenticated account only; PUT requires CSRF                     |
+| GET/HEAD `/analytics/public/profiles/{username}/summary`                                                                                  | Public for active accounts with publication enabled                       |
+| GET/HEAD `/privacy/data-processing`                                                                                                       | Public processing metadata                                                |
+| POST `/forum/posts`                                                                                                                       | Authenticated; existing category/content validation                       |
+| PATCH/DELETE `/forum/posts/{slug}`                                                                                                        | Author, ADMIN or MODERATOR via PostSecurity                               |
+| PATCH `/forum/posts/{slug}/pin`                                                                                                           | ADMIN or MODERATOR                                                        |
+| POST/PATCH/DELETE `/forum/categories[/{slug}]`                                                                                            | ADMIN                                                                     |
+| POST `/forum/posts/{slug}/comments`; PATCH/DELETE `/forum/comments/{id}`                                                                  | Authenticated; existing author/moderation checks for mutation             |
+| POST `/forum/votes`; DELETE `/forum/votes/{id}`                                                                                           | Authenticated; vote owner rules                                           |
+| GET/PUT/DELETE `/forum/posts/{slug}/subscription`                                                                                         | Authenticated; current user's discussion notification state               |
+| GET `/notifications`; PATCH `/notifications/read-all`, `/notifications/{id}/read`; DELETE `/notifications/{id}`                           | Authenticated recipient only                                              |
+| POST `/ai/suggest-tags`; GET `/analytics/me`, `/analytics/me/activity`, `/analytics/me/posts`                                             | Authenticated; existing service validation                                |
+| GET `/analytics/posts/{id}`                                                                                                               | ADMIN or MODERATOR                                                        |
+| GET `/analytics/summary`, `/analytics/trends`, `/admin/ping`                                                                              | ADMIN                                                                     |
 
 Profile analytics visibility (PWDRZ-210) defaults to private for new and existing
 accounts. Authenticated owners read and replace their own `enabled` preference.

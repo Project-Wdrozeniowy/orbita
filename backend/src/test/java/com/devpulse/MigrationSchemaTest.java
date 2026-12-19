@@ -301,7 +301,7 @@ class MigrationSchemaTest {
 
         assertThat(tables).containsExactlyInAnyOrder("users", "posts", "categories", "post_tags", "comments",
                 "tags", "votes", "notifications", "post_subscriptions", "activity_events",
-                "analytics_collection_starts");
+                "analytics_collection_starts", "author_follows");
         assertThat(missingColumns).isEmpty();
         assertThat(triggered).containsExactlyInAnyOrderElementsOf(tables);
         assertThat(jdbc.queryForList("""
