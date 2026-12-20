@@ -1,7 +1,9 @@
 package com.devpulse.account;
 
 import com.devpulse.auth.repository.UserRepository;
+import com.devpulse.common.util.PublicContent;
 import com.devpulse.support.MigratedSchemaTest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,6 +32,11 @@ class AccountErasureJobTest extends AccountApiTestBase {
     @Autowired private AccountErasureAttempt attempt;
     @Autowired private UserRepository users;
     @Autowired private TransactionTemplate transactions;
+
+    @AfterEach
+    void removeErasedAccountFixture() {
+        jdbc.update("DELETE FROM users WHERE username = ?", PublicContent.ERASED_ACCOUNT);
+    }
 
     @Test
     void erasesDueAccountsAndLeavesFutureRequestsUntouched() throws Exception {

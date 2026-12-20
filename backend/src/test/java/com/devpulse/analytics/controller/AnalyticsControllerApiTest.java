@@ -3,6 +3,7 @@ package com.devpulse.analytics.controller;
 import com.devpulse.auth.entity.Role;
 import com.devpulse.auth.entity.User;
 import com.devpulse.auth.repository.UserRepository;
+import com.devpulse.common.util.PublicContent;
 import com.devpulse.forum.entity.Post;
 import com.devpulse.forum.entity.PostStatus;
 import com.devpulse.forum.repository.PostRepository;
@@ -233,12 +234,19 @@ class AnalyticsControllerApiTest {
     @Test
     void thePlatformSummaryMatchesTheDatabaseForAdminsOnly() throws Exception {
         savePost("summary", PostStatus.PUBLISHED);
+        jdbc.update("""
+                INSERT INTO users (username, email, password_hash, status, deletion_deadline)
+                VALUES (?, ?, '!', 'DEACTIVATED', '9999-12-31T00:00:00Z')
+                ON CONFLICT (username) DO NOTHING
+                """, PublicContent.ERASED_ACCOUNT, PublicContent.ERASED_ACCOUNT);
 
         String json = mockMvc.perform(get("/analytics/summary").with(as(admin)))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(number(json, "$.totalUsers")).isEqualTo(count("SELECT count(*) FROM users"));
+        long realUsers = jdbc.queryForObject("SELECT count(*) FROM users WHERE username <> ?",
+                Long.class, PublicContent.ERASED_ACCOUNT);
+        assertThat(number(json, "$.totalUsers")).isEqualTo(realUsers);
         assertThat(number(json, "$.activeUsers")).isEqualTo(count("SELECT count(*) FROM users WHERE status = 'ACTIVE'"));
         assertThat(number(json, "$.totalPosts"))
                 .isEqualTo(count("SELECT count(*) FROM posts WHERE status IN ('PUBLISHED', 'LOCKED')"));
