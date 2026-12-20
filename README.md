@@ -183,6 +183,12 @@ cd backend
 
 If you changed the database name or user in the root `.env`, use those values here too.
 
+## Account erasure operations
+
+The backend runs account erasure hourly. The [operator runbook](docs/guides/account-deletion.md#schedule-and-operator-commands)
+shows how to inspect the queue, retry due requests, handle an authorized exceptional erasure and
+pause the schedule when hosting Orbita with Compose or a standalone backend JAR.
+
 ## Testing
 
 From the repository root, run each line independently:
