@@ -1,58 +1,164 @@
 # Account deletion and erasure
 
-Deletion has two parts. The request and its cancellation are reversible and described in
-[sessions](sessions.md). This guide covers permanent erasure (PWDRZ-223) and running it (PWDRZ-224).
-
-`AccountErasureService.erase(userId)` is the shared erasure operation. For a due request,
-`AccountErasureAttempt` locks the account with `UserRepository.lockById`, checks `deletion_deadline`
-against the clock and calls `erase` in the same transaction. Emergency erasure takes the same account
-row lock through `erase` and can remove an account in any state. Use it only after confirming the
-target and authorization through the support procedure (PWDRZ-226).
-
-Each account is erased in one transaction. If an attempt is interrupted before commit, it leaves the
-account eligible for retry. Earlier successful commits in the same cycle are durable. A repeat after
-a successful commit finds the account absent and changes no account data.
+After a member confirms an account deletion request, they have 14 days to cancel it. Orbita then
+processes the request at the next successful hourly run. Once erasure commits, it is irreversible.
+See [sessions](sessions.md) for what happens while a request is pending.
 
 ## Schedule and operator commands
 
-The job runs every hour at minute 05 UTC. The default cron is `0 5 * * * *` in
-`app.account-erasure.cron`. Set `APP_ACCOUNT_ERASURE_CRON=-` in the backend process environment to
-pause automatic runs. With Compose, pass it in the backend service environment, for example through
-a Compose override. The test profile disables the cron and can invoke the same job directly.
-Re-enabling the job processes requests that became due while it was disabled. The stored deadline
-still governs cancellation, and completed erasure is irreversible.
+The running backend processes due requests every hour at minute 05 UTC. The schedule starts with
+the backend. Use the operator commands to inspect the queue, run it immediately or handle an
+authorized exceptional request.
 
-Use the backend image from the same release as the target database. Select the intended deployment
-and confirm its configured PostgreSQL server before running any command. The command requires an
-explicit `SPRING_DATASOURCE_URL` and compares its database argument to PostgreSQL's actual database
-name before taking action. The existing Compose backend supplies the connection settings. For the
-default local Compose database, with PostgreSQL already running:
+| Command         | When to use it                                                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`        | Inspect the number of due requests and how long the oldest one has been waiting. Read-only.                                                   |
+| `run-due`       | Run the same processing as the hourly job now, for example after an outage. The 14-day window still applies.                                  |
+| `erase-account` | Permanently erase one confirmed account under an authorized exceptional request. It can act before the deadline or without a pending request. |
+
+### Run with Docker Compose
+
+1. Run from the deployment directory. Use the same Compose files, project name and environment file
+   you normally use for this instance. This selects the right image, database settings and network.
+2. Check that PostgreSQL is running with `docker compose ps postgres`. Use the backend image from
+   the deployed release after Flyway has migrated that database. The one-off command validates the
+   existing schema.
+3. Use your configured database name in place of `devpulse` in the examples. The repository Compose
+   file takes the name from `POSTGRES_DB` and defaults to `devpulse`. Verify the PostgreSQL host and
+   port in the deployment configuration too, since different instances can use the same database name.
+
+Start with `status`. To process the due queue now, run `run-due` and check `status` again:
 
 ```bash
 docker compose run --rm --no-deps backend account-erasure status devpulse
 docker compose run --rm --no-deps backend account-erasure run-due devpulse
+docker compose run --rm --no-deps backend account-erasure status devpulse
 ```
 
-To erase one account under an already verified exceptional request, obtain and confirm the internal
-numeric user ID through the authorized support procedure. Replace the sample argument with that ID:
+Compose starts a temporary backend container with the service's database settings and removes it
+after the command exits. `--no-deps` assumes PostgreSQL is already running. The command starts
+without an HTTP listener, Flyway migrations or scheduled application jobs. You can run it while the
+regular backend is up.
+
+### Erase one account under a verified exceptional request
+
+Use your deployment's approved support process to verify the requester, the affected account and
+the authorization for immediate erasure. [PWDRZ-226](https://project-wdrz.atlassian.net/browse/PWDRZ-226)
+tracks the project's support procedure. Then obtain the account's internal numeric `users.id` in
+the target database. IDs are local to an instance.
+
+If you already have the exact verified Orbita username, an operator with authorized database access
+can look up just the numeric ID. With the repository's Compose stack, open `psql` in the PostgreSQL
+container:
 
 ```bash
+docker compose exec postgres sh -c 'exec psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+At the `psql` prompt, run this read-only lookup. Use an authorized `psql` connection to the same
+database if PostgreSQL is hosted separately.
+
+```sql
+\prompt 'Verified Orbita username: ' orbita_username
+BEGIN READ ONLY;
+SELECT id FROM users WHERE username = :'orbita_username';
+COMMIT;
+\q
+```
+
+Proceed only after matching the returned ID to the verified account. If the lookup returns no row,
+stop and check the target with support. In Bash, enter the ID when prompted and run the command:
+
+```bash
+read -r -p 'Verified numeric account ID: ' ACCOUNT_ID
 docker compose run --rm --no-deps backend account-erasure erase-account devpulse "$ACCOUNT_ID" --confirm-erasure
 ```
 
-The same arguments follow `java -jar app.jar` when executing outside Compose. Use the actual database
-name in place of `devpulse` when it differs. The one-off process uses the migrated schema and starts
-without an HTTP listener, Flyway migrations or scheduled application jobs. Exit `0` indicates success,
-including an already absent target. Exit `1` indicates a failed operation or a cycle that could not
-finish successfully. Exit `2` indicates invalid arguments, missing explicit connection settings or a
-database name mismatch.
+In PowerShell, use `$ACCOUNT_ID = Read-Host 'Verified numeric account ID'` followed by the same
+`docker compose run` line. `--confirm-erasure` explicitly authorizes this irreversible operation on
+the ID you supplied. The command reports `Account erased.` or `Account already absent.`. The latter
+means no account with that ID was present when the command ran.
 
-Each run reports erased, skipped, failed and still-due counts plus the age of the oldest due request.
-A due request whose age exceeds one cycle warrants inspection of the backend's cycle logs, including
-failed or missing completions. A failure after a five-second lock wait is eligible for retry, just
-like other transaction failures. After recovering database connectivity or resolving the cause, invoke
-`run-due` or wait for the next cycle, then check `status`. The job's logs and `status` use aggregate
-values. Access to deployment logs and exceptional support records follows the operator's access rules.
+### Run with a standalone backend JAR
+
+Use the packaged backend JAR from the deployed release, Java 17 and a host that can reach the same
+PostgreSQL server. Supply the connection settings in the command's environment through the same
+deployment configuration or secret store used by the backend:
+
+| Environment variable         | Value                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `SPRING_DATASOURCE_URL`      | Explicit PostgreSQL JDBC URL, for example `jdbc:postgresql://db.example.net:5432/devpulse`. |
+| `SPRING_DATASOURCE_USERNAME` | The backend's PostgreSQL role.                                                              |
+| `SPRING_DATASOURCE_PASSWORD` | That role's password, supplied separately from the URL.                                     |
+
+Replace `app.jar` with the path to the deployed JAR. Use the same database name as in the JDBC URL.
+
+```bash
+java -jar app.jar account-erasure status devpulse
+java -jar app.jar account-erasure run-due devpulse
+java -jar app.jar account-erasure erase-account devpulse "$ACCOUNT_ID" --confirm-erasure
+```
+
+### Check the outcome and retry
+
+- `status` prints `due` and `oldestAgeSeconds`. `due=0 oldestAgeSeconds=0` means there is no request
+  whose deadline has arrived. A newly due request can wait for the next hourly run.
+- `run-due` prints the cycle totals, including `erased`, `skipped`, `failed` and `due`. If `failed`
+  is nonzero, those attempts can be retried. Requests that became due during the cycle may appear in
+  the remaining `due` count.
+- Exit `0` means the command succeeded, including an `erase-account` target that was already absent.
+  Exit `1` means processing or startup failed. Exit `2` means invalid arguments, a missing explicit
+  connection URL or a mismatch with the connected database name. Read the exit code immediately with
+  `echo $?` in Bash or `$LASTEXITCODE` in PowerShell.
+
+If the oldest request has been due for more than an hour, inspect recent backend logs or the
+equivalent logs in your hosting platform. For Compose:
+
+```bash
+docker compose logs --since 2h backend
+```
+
+Look for `Account erasure cycle finished`, a failed count or a missing completion after a start.
+Check database availability and deployment settings. After addressing the cause, run `run-due` or
+wait for the next hourly cycle, then check `status` again. The logs show totals without account
+identifiers. To retry a failed exceptional operation, verify the same target and authorization
+before repeating `erase-account`.
+
+### Pause and resume the schedule
+
+The cron setting is `app.account-erasure.cron` and defaults to `0 5 * * * *` in UTC. Set
+`APP_ACCOUNT_ERASURE_CRON=-` in the backend service environment and redeploy or recreate the backend
+to pause automatic runs. With Compose, add to the backend service environment in your deployment's
+override file:
+
+```yaml
+services:
+  backend:
+    environment:
+      APP_ACCOUNT_ERASURE_CRON: '-'
+```
+
+For example, save the override as `compose.erasure-paused.yml` alongside `docker-compose.yml` and
+run this from the deployment directory. Keep any other Compose files and options your deployment
+normally uses.
+
+```bash
+docker compose -f docker-compose.yml -f compose.erasure-paused.yml up -d --no-deps backend
+```
+
+To resume, remove this override from the deployment command or restore the hourly cron, then
+redeploy the backend. `status` and both manual operations remain available while the schedule is
+paused. Cancellation still closes at the stored deadline. The next successful scheduled cycle
+picks up requests that became due during the pause.
+
+## Implementation notes
+
+`AccountErasureService.erase(userId)` is the shared erasure operation. For a due request,
+`AccountErasureAttempt` locks the account with `UserRepository.lockById`, checks `deletion_deadline`
+against the clock and calls `erase` in the same transaction. Emergency erasure takes the same
+account row lock through `erase`. If a transaction fails or is interrupted before commit, the
+account remains eligible for retry. Earlier successful commits in the same cycle are durable.
+The test profile disables the cron so tests can invoke the job directly.
 
 ## What happens to the data
 
