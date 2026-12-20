@@ -1,16 +1,58 @@
 # Account deletion and erasure
 
 Deletion has two parts. The request and its cancellation are reversible and described in
-[sessions](sessions.md). This guide covers the permanent erasure (PWDRZ-223).
+[sessions](sessions.md). This guide covers permanent erasure (PWDRZ-223) and running it (PWDRZ-224).
 
-`AccountErasureService.erase(userId)` is the only erasure operation. The scheduled run and a manual
-run both have to use it. It erases an account in any state, so the caller decides whether that is
-allowed. A caller that erases due requests must lock the account with `UserRepository.lockById`,
-check `deletion_deadline` against the clock, and call `erase` in the same transaction. This keeps a
-concurrent cancellation or a second run from interfering.
+`AccountErasureService.erase(userId)` is the shared erasure operation. For a due request,
+`AccountErasureAttempt` locks the account with `UserRepository.lockById`, checks `deletion_deadline`
+against the clock and calls `erase` in the same transaction. Emergency erasure takes the same account
+row lock through `erase` and can remove an account in any state. Use it only after confirming the
+target and authorization through the support procedure (PWDRZ-226).
 
-Everything happens in one transaction. An interrupted run leaves the data as it was and can be
-repeated. A repeat after a successful run returns `false` and changes nothing.
+Each account is erased in one transaction. If an attempt is interrupted before commit, it leaves the
+account eligible for retry. Earlier successful commits in the same cycle are durable. A repeat after
+a successful commit finds the account absent and changes no account data.
+
+## Schedule and operator commands
+
+The job runs every hour at minute 05 UTC. The default cron is `0 5 * * * *` in
+`app.account-erasure.cron`. Set `APP_ACCOUNT_ERASURE_CRON=-` in the backend process environment to
+pause automatic runs. With Compose, pass it in the backend service environment, for example through
+a Compose override. The test profile disables the cron and can invoke the same job directly.
+Re-enabling the job processes requests that became due while it was disabled. The stored deadline
+still governs cancellation, and completed erasure is irreversible.
+
+Use the backend image from the same release as the target database. Select the intended deployment
+and confirm its configured PostgreSQL server before running any command. The command requires an
+explicit `SPRING_DATASOURCE_URL` and compares its database argument to PostgreSQL's actual database
+name before taking action. The existing Compose backend supplies the connection settings. For the
+default local Compose database, with PostgreSQL already running:
+
+```bash
+docker compose run --rm --no-deps backend account-erasure status devpulse
+docker compose run --rm --no-deps backend account-erasure run-due devpulse
+```
+
+To erase one account under an already verified exceptional request, obtain and confirm the internal
+numeric user ID through the authorized support procedure. Replace the sample argument with that ID:
+
+```bash
+docker compose run --rm --no-deps backend account-erasure erase-account devpulse "$ACCOUNT_ID" --confirm-erasure
+```
+
+The same arguments follow `java -jar app.jar` when executing outside Compose. Use the actual database
+name in place of `devpulse` when it differs. The one-off process uses the migrated schema and starts
+without an HTTP listener, Flyway migrations or scheduled application jobs. Exit `0` indicates success,
+including an already absent target. Exit `1` indicates a failed operation or a cycle that could not
+finish successfully. Exit `2` indicates invalid arguments, missing explicit connection settings or a
+database name mismatch.
+
+Each run reports erased, skipped, failed and still-due counts plus the age of the oldest due request.
+A due request whose age exceeds one cycle warrants inspection of the backend's cycle logs, including
+failed or missing completions. A failure after a five-second lock wait is eligible for retry, just
+like other transaction failures. After recovering database connectivity or resolving the cause, invoke
+`run-due` or wait for the next cycle, then check `status`. The job's logs and `status` use aggregate
+values. Access to deployment logs and exceptional support records follows the operator's access rules.
 
 ## What happens to the data
 
