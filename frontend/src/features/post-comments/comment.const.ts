@@ -22,3 +22,6 @@ export { COMMENT_EDIT_GONE } from '@/shared/api/forum/commentQuery.const';
 export const COMMENT_EDIT_SIGNED_OUT = 'Your session has ended. Sign in again to save your change.';
 /** How many characters of the comment name its editor. */
 export const EDITOR_NAME_PREVIEW = 40;
+
+/** Said above a thread that takes no new comments or changes (the post's author is gone). */
+export const COMMENTS_READ_ONLY_TEXT = 'This discussion is closed: no new comments can be added.';

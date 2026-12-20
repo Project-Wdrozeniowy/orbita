@@ -10,3 +10,8 @@ export const POST_STATUS_LABELS = {
   DRAFT: 'draft',
 } as const;
 export const POST_PINNED_LABEL = 'pinned';
+
+/** The post of an account that is being, or has been, deleted: neutral, nothing of it is shown. */
+export const POST_AUTHOR_GONE_TITLE = 'This post is no longer available';
+export const POST_AUTHOR_GONE_TEXT =
+  'Its author deleted their account, so the post and its author are not shown. Replies from other people stay readable below.';

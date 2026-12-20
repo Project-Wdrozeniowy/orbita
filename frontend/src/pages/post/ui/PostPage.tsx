@@ -4,7 +4,7 @@ import { useCurrentUser } from '@/shared/api/profile/currentUser';
 import { canReadInsights } from '@/pages/post/lib/insightsAccess';
 import { CommentSection } from '@/features/post-comments/CommentSection';
 import { POST_ERROR_TEXT } from '@/pages/post/config/post.const';
-import { isPostNotFound } from '@/pages/post/lib/postView';
+import { isPostAuthorGone, isPostNotFound } from '@/pages/post/lib/postView';
 import { useScrollToComments } from '@/pages/post/lib/useScrollToComments';
 import { usePost } from '@/shared/api/forum/usePost';
 import { commentAnchorId, parseCommentHash } from '@/shared/lib/commentAnchor';
@@ -13,6 +13,7 @@ import { POST_INSIGHTS_HASH } from '@/shared/constants/postInsights.const';
 import PanelError from '@/shared/ui/PanelError';
 import PostArticle from './PostArticle';
 import PostInsights from './PostInsights';
+import PostAuthorGone from './PostAuthorGone';
 import PostNotFound from './PostNotFound';
 import PostSkeleton from './PostSkeleton';
 
@@ -59,6 +60,8 @@ export default function PostPage() {
   // A post that was loaded stays on screen even if a later refresh fails, unless the refresh says
   // the post is gone (deleted meanwhile).
   if (query.isError && isPostNotFound(query.error)) return <PostNotFound />;
+  // Its author asked to delete the account: the same goes for a post that was on screen.
+  if (query.isError && isPostAuthorGone(query.error)) return <PostAuthorGone slug={slug} />;
   if (query.data) {
     return (
       <div className="flex flex-col gap-6" data-scroll-column>
@@ -98,6 +101,7 @@ export default function PostPage() {
 
   if (query.isPending) return <PostSkeleton />;
   if (isPostNotFound(query.error)) return <PostNotFound />;
+  if (isPostAuthorGone(query.error)) return <PostAuthorGone slug={slug} />;
   return (
     <div className="bg-surface rounded-xl p-6 border border-line">
       <PanelError

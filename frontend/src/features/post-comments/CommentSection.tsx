@@ -7,7 +7,11 @@ import { useCurrentUser } from '@/shared/api/profile/currentUser';
 import { useStore } from '@/store';
 import { CommentForm } from './CommentForm';
 import { CommentItem } from './CommentItem';
-import { COMMENT_TARGET_FAILED_TEXT, COMMENT_TARGET_TEXT } from './comment.const';
+import {
+  COMMENT_TARGET_FAILED_TEXT,
+  COMMENT_TARGET_TEXT,
+  COMMENTS_READ_ONLY_TEXT,
+} from './comment.const';
 import { containsComment } from './comments';
 import { useCommentTarget } from './useCommentTarget';
 import RetryButton from '@/shared/ui/RetryButton';
@@ -17,9 +21,12 @@ const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
 
 interface CommentSectionProps {
   slug: string;
-  postId: number;
+  /** `null` when the post is not shown (its author's account is deleted). */
+  postId: number | null;
   /** The post is locked: no comment of it can be edited. */
   locked?: boolean;
+  /** The thread can be read only: no new comment, reply, edit or delete. */
+  readOnly?: boolean;
   /** The comment a link asked to see. */
   targetId?: number | null;
   /** That comment is on screen. Must be stable between renders. */
@@ -30,6 +37,7 @@ export function CommentSection({
   slug,
   postId,
   locked = false,
+  readOnly = false,
   targetId = null,
   onTargetFound,
 }: CommentSectionProps) {
@@ -91,7 +99,9 @@ export function CommentSection({
         Comments{data ? ` (${totalRoots} ${totalRoots === 1 ? 'thread' : 'threads'})` : ''}
       </h2>
 
-      {isAuthenticated ? (
+      {readOnly ? (
+        <p className="text-sm text-fg-subtle">{COMMENTS_READ_ONLY_TEXT}</p>
+      ) : isAuthenticated ? (
         <CommentForm onSubmit={handleAdd} getErrorMessage={getErrorMessage} />
       ) : (
         isInitialized && (
@@ -111,7 +121,9 @@ export function CommentSection({
         </p>
       )}
       {!isLoading && !isError && comments.length === 0 && (
-        <p className="text-sm text-fg-subtle">No comments yet. Be the first!</p>
+        <p className="text-sm text-fg-subtle">
+          {readOnly ? 'There are no comments to show.' : 'No comments yet. Be the first!'}
+        </p>
       )}
 
       {/* Mounted for the whole visit, so a screen reader hears the text change. */}
@@ -142,6 +154,7 @@ export function CommentSection({
               onDelete={handleDelete}
               onEdit={handleEdit}
               locked={locked}
+              readOnly={readOnly}
               getErrorMessage={getErrorMessage}
             />
           ))}

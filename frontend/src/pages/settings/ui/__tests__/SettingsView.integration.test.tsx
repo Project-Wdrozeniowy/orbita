@@ -379,19 +379,6 @@ describe('the two sections', () => {
     await waitFor(() => expect(mock.history.patch).toHaveLength(1));
     expect(JSON.parse(mock.history.patch[0].data)).toEqual({ email: 'new@example.com' });
   });
-
-  it('shows the danger zone without any way to delete the account yet', async () => {
-    mock.onGet('/users/me').reply(200, PROFILE);
-    renderView('account');
-
-    const zone = await screen.findByRole('region', { name: 'Danger zone' });
-    expect(zone).toHaveTextContent('not available yet');
-    const button = within(zone).getByRole('button', { name: 'Delete account' });
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(button);
-    expect(mock.history.delete).toHaveLength(0);
-    expect(mock.history.post).toHaveLength(0);
-  });
 });
 
 describe('the privacy section', () => {
@@ -463,5 +450,146 @@ describe('the privacy section', () => {
     expect(
       screen.getByRole('switch', { name: /make my analytics summary public/i })
     ).not.toBeChecked();
+  });
+});
+
+describe('account deletion', () => {
+  const DEADLINE = '2027-01-03T10:15:30.123Z';
+
+  async function openConfirmation() {
+    mock.onGet('/users/me').reply(200, PROFILE);
+    renderView('account');
+    const zone = await screen.findByRole('region', { name: 'Danger zone' });
+    const user = userEvent.setup();
+    await user.click(within(zone).getByRole('button', { name: 'Delete account' }));
+    const form = await screen.findByRole('form', { name: 'Delete your account?' });
+    return { user, form };
+  }
+
+  it('sends nothing until the user confirms with a password', async () => {
+    mock.onGet('/users/me').reply(200, PROFILE);
+    renderView('account');
+    const zone = await screen.findByRole('region', { name: 'Danger zone' });
+    expect(zone).toHaveTextContent('14 days to change your mind');
+
+    await userEvent.click(within(zone).getByRole('button', { name: 'Delete account' }));
+
+    expect(await screen.findByRole('form', { name: 'Delete your account?' })).toBeInTheDocument();
+    expect(mock.history.post).toHaveLength(0);
+  });
+
+  it('names the date, what happens to the content and how to cancel before the confirmation', async () => {
+    const { form } = await openConfirmation();
+
+    expect(form).toHaveTextContent(/deleted for good on \d{1,2} \w+ \d{4}, 14 days from now/);
+    expect(form).toHaveTextContent('Replies from other people stay readable');
+    expect(form).toHaveTextContent('Signing in again does not cancel the deletion');
+    expect(form).toHaveTextContent('open “Cancel account deletion” on the sign-in page');
+    expect(within(form).getByRole('button', { name: 'Delete my account' })).toBeInTheDocument();
+  });
+
+  it('moves the focus to the warning, and Escape closes it and returns the focus to the button', async () => {
+    const { user, form } = await openConfirmation();
+    expect(within(form).getByRole('heading', { name: 'Delete your account?' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('form', { name: 'Delete your account?' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete account' })).toHaveFocus();
+  });
+
+  it('asks for the password before any request', async () => {
+    const { user, form } = await openConfirmation();
+
+    await user.click(within(form).getByRole('button', { name: 'Delete my account' }));
+
+    expect(await screen.findByText('Enter your current password')).toBeInTheDocument();
+    expect(mock.history.post).toHaveLength(0);
+  });
+
+  it('requests the deletion, ends the session and goes to the cancellation page with the deadline', async () => {
+    mock.onPost('/users/me/deletion').reply(200, { deletionDeadline: DEADLINE });
+    const { user, form } = await openConfirmation();
+
+    await user.type(within(form).getByLabelText('Current password'), 'old-password');
+    await user.click(within(form).getByRole('button', { name: 'Delete my account' }));
+
+    await waitFor(() =>
+      expect(mockReplace).toHaveBeenCalledWith('/account-deletion/cancel', {
+        replace: true,
+        state: { deletionDeadline: DEADLINE },
+      })
+    );
+    expect(JSON.parse(mock.history.post[0].data)).toEqual({ currentPassword: 'old-password' });
+    await waitFor(() => expect(useStore.getState().isAuthenticated).toBe(false));
+  });
+
+  it('still leads to the cancellation page when another request ends the session first', async () => {
+    // The server ends the session with the deletion, so a request in flight can answer 401 and
+    // sign this tab out (a new session generation) before the deletion's own answer is handled.
+    mock.onPost('/users/me/deletion').reply(200, { deletionDeadline: DEADLINE });
+    const { user, form } = await openConfirmation();
+    await user.type(within(form).getByLabelText('Current password'), 'old-password');
+    const current = vi.spyOn(sessionEvents, 'current');
+    current.mockReturnValueOnce(1).mockReturnValue(2);
+
+    try {
+      await user.click(within(form).getByRole('button', { name: 'Delete my account' }));
+
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith('/account-deletion/cancel', {
+          replace: true,
+          state: { deletionDeadline: DEADLINE },
+        })
+      );
+    } finally {
+      current.mockRestore();
+    }
+  });
+
+  it('marks the password and keeps the session when the password is wrong', async () => {
+    mock.onPost('/users/me/deletion').reply(400, { status: 400, detail: 'Wrong password' });
+    const { user, form } = await openConfirmation();
+
+    await user.type(within(form).getByLabelText('Current password'), 'nope');
+    await user.click(within(form).getByRole('button', { name: 'Delete my account' }));
+
+    expect(await screen.findByText('Your current password is incorrect')).toBeInTheDocument();
+    expect(screen.queryByText('Wrong password')).not.toBeInTheDocument();
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(useStore.getState().isAuthenticated).toBe(true);
+  });
+
+  it('says nothing changed and lets the same form be sent again after a failure', async () => {
+    mock.onPost('/users/me/deletion').replyOnce(500, { detail: 'stack trace at db:5432' });
+    const { user, form } = await openConfirmation();
+
+    await user.type(within(form).getByLabelText('Current password'), 'old-password');
+    await user.click(within(form).getByRole('button', { name: 'Delete my account' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('your account has not changed');
+    expect(alert).not.toHaveTextContent('db:5432');
+    expect(alert).toHaveFocus();
+    expect(useStore.getState().isAuthenticated).toBe(true);
+    expect(within(form).getByLabelText('Current password')).toHaveValue('old-password');
+
+    mock.onPost('/users/me/deletion').reply(200, { deletionDeadline: DEADLINE });
+    await user.click(within(form).getByRole('button', { name: 'Delete my account' }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+  });
+
+  it('does not close the confirmation while the request is out', async () => {
+    mock.onPost('/users/me/deletion').reply(() => new Promise(() => {}));
+    const { user, form } = await openConfirmation();
+
+    await user.type(within(form).getByLabelText('Current password'), 'old-password');
+    await user.click(within(form).getByRole('button', { name: 'Delete my account' }));
+    await screen.findByRole('button', { name: 'Deleting…' });
+    await user.click(screen.getByRole('button', { name: 'Keep my account' }));
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('form', { name: 'Delete your account?' })).toBeInTheDocument();
+    expect(mock.history.post.filter((r) => r.url === '/users/me/deletion')).toHaveLength(1);
   });
 });

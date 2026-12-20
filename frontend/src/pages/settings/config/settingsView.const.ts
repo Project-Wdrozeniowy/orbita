@@ -19,7 +19,6 @@ export const SETTINGS_UNAVAILABLE_LABEL = 'Not available yet';
  * - content: there is no API for content preferences.
  * - profile picture upload, location, website: the API has an avatar link (`avatarUrl`) and no file
  *   upload, location or website; the profile section shows the upload as not available yet.
- * - delete account: there is no endpoint; the danger zone says so and has no working button.
  *
  * When one exists: make its entry `available`, give it a form that shares `ProfileForm`'s
  * validation, save path and cache where it edits the profile, and drop its note here. The privacy
@@ -50,4 +49,4 @@ export const ACCOUNT_SECTION_FIELDS: readonly ProfileField[] = ['email'];
 
 export const DANGER_ZONE_TITLE = 'Danger zone';
 export const DANGER_ZONE_TEXT =
-  'Deleting your account is not available yet. Nothing is deleted from this page.';
+  'Delete your account and the personal data that comes with it. You have 14 days to change your mind.';

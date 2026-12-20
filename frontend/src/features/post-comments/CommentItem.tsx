@@ -26,6 +26,8 @@ interface CommentItemProps {
   onEdit: (commentId: number, content: string) => Promise<void>;
   /** The post is locked: the server refuses an edit, so none is offered. */
   locked?: boolean;
+  /** The thread takes no new comments and no changes (the post's author is gone). */
+  readOnly?: boolean;
   getErrorMessage: (error: unknown) => string;
 }
 
@@ -37,6 +39,7 @@ export function CommentItem({
   onDelete,
   onEdit,
   locked = false,
+  readOnly = false,
   getErrorMessage,
 }: CommentItemProps) {
   const isTarget = comment.id === targetId;
@@ -124,7 +127,7 @@ export function CommentItem({
                   {comment.content ?? ''}
                 </Markdown>
                 <div className="mt-1 flex items-center gap-3">
-                  {canReplyToComment(comment, user) && (
+                  {!readOnly && canReplyToComment(comment, user) && (
                     <button
                       type="button"
                       onClick={() => setShowReplyForm((open) => !open)}
@@ -134,7 +137,7 @@ export function CommentItem({
                       Reply
                     </button>
                   )}
-                  {canEditComment(comment, user, locked) && (
+                  {!readOnly && canEditComment(comment, user, locked) && (
                     <button
                       ref={editButton}
                       type="button"
@@ -145,7 +148,7 @@ export function CommentItem({
                       Edit
                     </button>
                   )}
-                  {canDeleteComment(comment, user) && (
+                  {!readOnly && canDeleteComment(comment, user) && (
                     <button
                       type="button"
                       onClick={handleDelete}
@@ -192,6 +195,7 @@ export function CommentItem({
               onDelete={onDelete}
               onEdit={onEdit}
               locked={locked}
+              readOnly={readOnly}
               getErrorMessage={getErrorMessage}
             />
           ))}
