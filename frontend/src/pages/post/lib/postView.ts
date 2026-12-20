@@ -16,6 +16,14 @@ export function isPostNotFound(error: unknown): boolean {
   return apiErrorStatus(error) === 404;
 }
 
+/**
+ * The post's author asked to delete the account (the API answers 410). The post itself is not
+ * shown any more, but the replies of other people stay readable.
+ */
+export function isPostAuthorGone(error: unknown): boolean {
+  return apiErrorStatus(error) === 410;
+}
+
 /** "18 November 2026, 10:00", for the tooltip of the relative time. Empty for a bad date. */
 export function fullDate(iso: string): string {
   const date = new Date(iso);

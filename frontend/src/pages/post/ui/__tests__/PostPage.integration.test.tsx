@@ -788,6 +788,94 @@ describe('on-demand analytics', () => {
   });
 });
 
+describe('when the author of the post deleted the account', () => {
+  const THREAD = {
+    content: [
+      {
+        id: 11,
+        postId: 5,
+        parentId: null,
+        author: null,
+        content: null,
+        status: 'DELETED',
+        depth: 0,
+        createdAt: '2026-11-18T11:00:00Z',
+        updatedAt: '2026-11-18T11:00:00Z',
+        replies: [
+          {
+            id: 12,
+            postId: 5,
+            parentId: 11,
+            author: { id: 2, username: 'bob', displayName: 'Bob', avatarUrl: null, role: 'USER' },
+            content: 'A reply that stays',
+            status: 'VISIBLE',
+            depth: 1,
+            createdAt: '2026-11-18T12:00:00Z',
+            updatedAt: '2026-11-18T12:00:00Z',
+            replies: [],
+          },
+        ],
+      },
+    ],
+    first: true,
+    last: true,
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+  };
+
+  it('shows a neutral page with the replies of others and no way to add to the thread', async () => {
+    mock.onGet('/forum/posts/hello').reply(410, { status: 410, detail: 'Author alice is gone' });
+    mock.onGet('/forum/posts/hello/comments').reply(200, THREAD);
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { name: 'This post is no longer available' })
+    ).toBeInTheDocument();
+    expect(await screen.findByText('A reply that stays')).toBeInTheDocument();
+    expect(screen.getByText('[comment deleted]')).toBeInTheDocument();
+    expect(screen.getByText(/no new comments can be added/)).toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    expect(screen.queryByText(/alice/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reply' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the forum' })).toHaveAttribute(
+      'href',
+      '/forum'
+    );
+    expect(openingsSent()).toHaveLength(0);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('offers no reply, edit or delete to a signed-in member either', async () => {
+    mock.onGet('/forum/posts/hello').reply(410, { status: 410 });
+    mock.onGet('/forum/posts/hello/comments').reply(200, THREAD);
+    const { client } = renderPage();
+    act(() => {
+      signInUser(client, { id: 2, username: 'bob', role: 'USER', status: 'ACTIVE' });
+    });
+
+    expect(await screen.findByText('A reply that stays')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Reply|Edit|Delete/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('replaces a post that was on screen when its author asks for the deletion', async () => {
+    servePost();
+    const { client } = renderPage();
+    await screen.findByRole('article');
+
+    mock.onGet('/forum/posts/hello').reply(410, { status: 410 });
+    await client.invalidateQueries({ queryKey: ['/forum/posts/hello'] });
+
+    expect(
+      await screen.findByRole('heading', { name: 'This post is no longer available' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+});
+
 describe('when there is no post to show', () => {
   it('says so for a post that does not exist, and offers the way back', async () => {
     mock.onGet('/forum/posts/hello').reply(404, { status: 404 });

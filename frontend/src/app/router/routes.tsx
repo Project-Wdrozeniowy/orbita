@@ -1,5 +1,6 @@
 import { Outlet, replace } from 'react-router';
 import type { RouteObject } from 'react-router';
+import { CancelDeletionPage } from '@/pages/cancel-deletion';
 import RootLayout from '@/app/layouts/RootLayout';
 import AuthLayout from '@/app/layouts/AuthLayout';
 import MainLayout from '@/app/layouts/MainLayout';
@@ -24,6 +25,14 @@ export const routes: RouteObject[] = [
             path: 'login',
             handle: { title: 'Sign in' } satisfies RouteHandle,
             lazy: async () => ({ Component: (await import('@/pages/login')).LoginPage }),
+          },
+          {
+            path: 'account-deletion/cancel',
+            handle: { title: 'Cancel account deletion' } satisfies RouteHandle,
+            // Not lazy: right after a deletion request the session is already gone, and a pending
+            // chunk load would leave the settings (behind the sign-in guard) to send the user
+            // to /login instead.
+            Component: CancelDeletionPage,
           },
           {
             path: 'register',

@@ -19,7 +19,8 @@ import { currentUserQueryKey } from '@/shared/api/profile/currentUser';
 import { invalidatePostEngagement } from '@/shared/api/analytics/postEngagement';
 import { invalidateDiscussionState } from '@/shared/api/forum/discussionState';
 
-export function useComments(slug: string, postId: number) {
+/** `postId` is `null` for a thread whose post is not shown (its author's account is deleted). */
+export function useComments(slug: string, postId: number | null) {
   const queryClient = useQueryClient();
   const queryKey = ['comments', slug];
   // A comment also changes the count the post page and the feed show for this post.
@@ -28,7 +29,7 @@ export function useComments(slug: string, postId: number) {
       queryClient.invalidateQueries({ queryKey }),
       queryClient.invalidateQueries({ queryKey: getGetPostQueryKey(slug) }),
       queryClient.invalidateQueries({ queryKey: FEED_QUERY_KEY }),
-      invalidatePostEngagement(queryClient, postId),
+      postId === null ? undefined : invalidatePostEngagement(queryClient, postId),
       // The author's own list and comment totals, shown on the profile.
       queryClient.invalidateQueries({ queryKey: getListMyCommentsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getGetMyActivitySummaryQueryKey() }),

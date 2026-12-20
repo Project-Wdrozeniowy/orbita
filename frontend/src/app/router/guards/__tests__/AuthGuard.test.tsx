@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import AuthGuard from '@/app/router/guards/AuthGuard';
+import { setSignedOutRedirect } from '@/shared/auth/signedOutRedirect';
 import { useStore } from '@/store';
 
 const mockReplace = vi.fn();
@@ -57,6 +58,18 @@ describe('AuthGuard – guest', () => {
   it('redirects to /login', () => {
     renderGuard();
     expect(mockReplace).toHaveBeenCalledWith('/login', { replace: true });
+  });
+
+  it('redirects to the page a flow that ended the session on purpose asked for', () => {
+    const state = { deletionDeadline: '2027-01-03T10:15:30.123Z' };
+    setSignedOutRedirect({ path: '/account-deletion/cancel', state });
+    try {
+      renderGuard();
+    } finally {
+      setSignedOutRedirect(null);
+    }
+    expect(mockReplace).toHaveBeenCalledWith('/account-deletion/cancel', { replace: true, state });
+    expect(mockReplace).not.toHaveBeenCalledWith('/login', expect.anything());
   });
 });
 

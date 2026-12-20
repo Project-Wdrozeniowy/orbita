@@ -1,4 +1,6 @@
+import { Link } from 'react-router';
 import LoginForm from '@/features/sign-in/LoginForm';
+import { CANCEL_DELETION_PATH } from '@/shared/constants/accountDeletion.const';
 import OrbitaLogo from '@/shared/ui/OrbitaLogo';
 
 export default function LoginPage() {
@@ -11,6 +13,13 @@ export default function LoginPage() {
       </div>
 
       <LoginForm />
+
+      <p className="text-fg-subtle text-sm text-center mt-4">
+        Asked to delete your account?{' '}
+        <Link to={CANCEL_DELETION_PATH} className="text-accent hover:underline font-semibold">
+          Cancel account deletion
+        </Link>
+      </p>
     </div>
   );
 }
