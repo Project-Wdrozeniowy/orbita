@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
+import FollowControl from '@/features/author-follow/FollowControl';
 import {
   AUTHOR_LOAD_ERROR_TEXT,
   AUTHOR_POSTS_LOADING_LABEL,
@@ -53,21 +55,37 @@ export default function AuthorPage() {
   const name = authorName(profile);
   const isOwn = viewer?.username === profile.username;
 
+  const header = (action?: ReactNode) => (
+    <ProfileHeaderCard profile={profile} action={action}>
+      {isOwn && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <p className="text-fg-subtle">{OWN_VIEW_NOTE}</p>
+          <Link
+            to={OWN_PROFILE_LINK.to}
+            className="text-accent hover:text-accent-hover font-semibold focus-visible:outline-2 focus-visible:outline-blue-500"
+          >
+            {OWN_PROFILE_LINK.label}
+          </Link>
+        </div>
+      )}
+    </ProfileHeaderCard>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <ProfileHeaderCard profile={profile}>
-        {isOwn && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <p className="text-fg-subtle">{OWN_VIEW_NOTE}</p>
-            <Link
-              to={OWN_PROFILE_LINK.to}
-              className="text-accent hover:text-accent-hover font-semibold focus-visible:outline-2 focus-visible:outline-blue-500"
-            >
-              {OWN_PROFILE_LINK.label}
-            </Link>
-          </div>
-        )}
-      </ProfileHeaderCard>
+      {isOwn ? (
+        header()
+      ) : (
+        // Keyed by the author: nothing of one author's follow outcome outlives the navigation.
+        <FollowControl key={profile.username} username={profile.username}>
+          {({ button, notice }) => (
+            <div>
+              {header(button)}
+              {notice}
+            </div>
+          )}
+        </FollowControl>
+      )}
       {/* Keyed by the profile: nothing of one author's summary state outlives the navigation. */}
       <ActivitySummary key={profile.username} username={profile.username} isOwn={isOwn} />
       <AuthorPostList

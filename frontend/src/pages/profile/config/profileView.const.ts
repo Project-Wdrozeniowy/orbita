@@ -23,6 +23,8 @@ export const PROFILE_TAB_PARAM = 'tab';
  * - comments: the owner's own, `GET /users/me/comments` (PWDRZ-213).
  * - subscriptions: the discussions the user follows, `GET /users/me/subscriptions` (PWDRZ-109,
  *   shown by PWDRZ-188): the 10 most recent, with a link to the page of all of them.
+ * - following: the authors the user follows, `GET /users/me/follows` (PWDRZ-227, shown by PWDRZ-228):
+ *   people, never watched discussions (that is the Watching section).
  * - saved: there is no bookmark endpoint, so nothing is saved anywhere (the Save buttons on posts
  *   are unavailable for the same reason). There is no ticket for it yet.
  *
@@ -35,6 +37,7 @@ export const PROFILE_TABS = [
   { id: 'saved', label: 'Saved', available: false },
   { id: 'activity', label: 'Activity', available: true },
   { id: 'subscriptions', label: 'Watching', available: true },
+  { id: 'following', label: 'Following', available: true },
 ] as const;
 export type ProfileTabId = (typeof PROFILE_TABS)[number]['id'];
 export const DEFAULT_PROFILE_TAB: ProfileTabId = 'posts';

@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router';
+import FollowingList from '@/features/author-follow/FollowingList';
 import { PROFILE_TAB_PARAM } from '@/pages/profile/config/profileView.const';
 import { parseProfileTab } from '@/pages/profile/lib/profileTab';
 import { useMyProfile } from '@/shared/api/profile/currentUser';
@@ -26,6 +27,7 @@ export default function ProfilePage() {
       {tab === 'subscriptions' && !isLoadingError && (
         <ProfileSubscriptions userId={data?.id ?? null} />
       )}
+      {tab === 'following' && !isLoadingError && <FollowingList userId={data?.id ?? null} />}
     </div>
   );
 }

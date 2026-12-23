@@ -437,6 +437,79 @@ describe('the Activity section', () => {
   });
 });
 
+describe('the Following section (PWDRZ-228)', () => {
+  const follows = (names: string[]) => ({
+    content: names.map((username, index) => ({
+      id: 50 + index,
+      username,
+      displayName: username.toUpperCase(),
+      avatarUrl: null,
+      role: 'USER',
+    })),
+    page: 0,
+    size: 20,
+    totalElements: names.length,
+    totalPages: 1,
+    first: true,
+    last: true,
+  });
+  const requests = (url: string) => mock.history.get.filter((request) => request.url === url);
+
+  beforeEach(() => {
+    route.search = 'tab=following';
+  });
+
+  it('is a section of its own, next to Watching, and not the Watching list', async () => {
+    mock.onGet('/users/me/follows').reply(200, follows(['bea']));
+    renderPage();
+
+    const tabs = await screen.findByRole('navigation', { name: 'Profile sections' });
+    expect(within(tabs).getByRole('link', { name: 'Following' })).toHaveAttribute(
+      'href',
+      '/profile?tab=following'
+    );
+    expect(within(tabs).getByRole('link', { name: 'Following' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(within(tabs).getByRole('link', { name: 'Watching' })).toHaveAttribute(
+      'href',
+      '/profile?tab=subscriptions'
+    );
+  });
+
+  it('lists the followed authors, opens their pages, and asks for no watched discussion', async () => {
+    mock.onGet('/users/me/follows').reply(200, follows(['bea', 'cy']));
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: 'Authors you follow' });
+    expect(await within(section).findByRole('link', { name: 'BEA' })).toHaveAttribute(
+      'href',
+      '/users/bea'
+    );
+    expect(within(section).getByRole('button', { name: 'Unfollow cy' })).toBeVisible();
+    expect(requests('/users/me/follows')[0].params).toEqual({ page: 0, size: 20 });
+    expect(requests('/users/me/subscriptions')).toHaveLength(0);
+  });
+
+  it('asks for nothing until the tab is open, and the Watching tab never asks for follows', async () => {
+    route.search = 'tab=subscriptions';
+    mock.onGet('/users/me/subscriptions').reply(200, {
+      content: [],
+      page: 0,
+      size: 10,
+      totalElements: 0,
+      totalPages: 0,
+      first: true,
+      last: true,
+    });
+    renderPage();
+    await screen.findByRole('region', { name: 'Discussions you’re watching' });
+
+    expect(requests('/users/me/follows')).toHaveLength(0);
+  });
+});
+
 describe('the Watching section (PWDRZ-188, PWDRZ-230)', () => {
   const subscriptions = (ids: number[], total = ids.length) => ({
     content: ids.map((id) => makePost(id, `Followed ${id}`)),
