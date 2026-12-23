@@ -1021,6 +1021,59 @@ Watching / Muted** for discussions, Follow / Following only for authors.
   `post-subscriptions.spec.ts` covers the list (10 and 22) and the notifications. Not covered on the real
   stack: a real 401 (the API client ends the session at once); the unit tests cover the message.
 
+## Following authors (PWDRZ-228, backend PWDRZ-227)
+
+Following is a relationship with a **person**; watching is notifications for a **discussion** (PWDRZ-230).
+The two never touch: `GET/PUT/DELETE /users/{username}/follow` and `GET /users/me/follows` on one side,
+`/forum/posts/{slug}/subscription` and `GET /users/me/subscriptions` on the other. Activity in a thread
+(a comment, a reply, an upvote) starts watching the thread and never follows its author; following an
+author never starts, stops or changes a watch. Design: the Figma page "Author following" (PWDRZ-240).
+
+- **Public page (`/users/:username`):** `features/author-follow/FollowControl` renders the button in the
+  profile card (`ProfileHeaderCard` `action`; below the name on a phone) and a notice under it. The render
+  prop lets the screen place the two parts that share one state. Follow is an outline button, Following is
+  filled and reads **Unfollow** while hovered or keyboard-focused. A guest sees Follow; pressing it opens
+  the group "Sign in to follow authors" with a Sign in link, and nothing is requested. The member's own
+  page and an unavailable author have no control, and nothing is asked about the relation there.
+- **State:** `useFollowState` (`GET /users/{username}/follow`, key carries the viewer, `staleTime` 0,
+  `gcTime` 0) asks only a signed-in member who looks at someone else. `useSetFollow` is server-confirmed:
+  PUT/DELETE answer `204` with no body, so on success it writes `{following}` into the state cache and marks the
+  lists old (an unfollow also removes the row from the cached lists). A pending change per author
+  (`followMutationKey`) and a check of the cache at the press keep a double press to one request. An
+  answer for an ended session or another account is dropped with `StaleAnswerError` (the same guard as
+  PWDRZ-230): nothing is written and nothing is said. A 404 reads the public page, the relation and the
+  lists again.
+- **Accessible names:** Follow `Follow {username}`; Following `Following {username}, press to unfollow`
+  (the visible word starts the name, WCAG 2.5.3, as in PWDRZ-230); the list's button `Unfollow {username}`.
+  The handoff asked for `aria-pressed` with names that flip between Follow and Unfollow; a flipping name
+  with a pressed state reads as a double toggle, and "Unfollow alex_chen" does not contain the visible word
+  "Following", so the name carries the state instead. The outcome is read out through an always-present
+  `role=status` ("You now follow {username}."); a failure is a `role=alert` in the design's red ("Could not
+  follow/unfollow {username}. Try again." with Retry; a 401 offers "Sign in again"; a 404 says the author is
+  not available); focus stays on the control.
+- **Own profile:** a **Following** tab (`?tab=following`, next to Watching) renders
+  `features/author-follow/FollowingList`: "Authors you follow" with the note "Following an author does not
+  change your discussion notifications.", a row each (avatar, name linked to `/users/{username}`,
+  `@username`, **Unfollow**; two Tab stops), 20 at a time with "Load more" (`GET /users/me/follows`, key by
+  account and size), and the loading, empty ("Browse the forum"), failed (fixed words, Retry) and
+  failed-next-page states. After an unfollow the row leaves only once the server accepted, the status region
+  says "Stopped following {username}. Undo" for five seconds (Undo follows again; the author comes back at the
+  top, since the list is ordered by when the follow was made), and the focus moves to the next author's link,
+  or to the heading when there is none. A failed unfollow is said under its row with Retry and the row stays.
+- **Where the design and the API differ:** the design shows "Member since {month}" on each row and a row
+  "This author is no longer available" with Remove. The list has no membership date, so none is shown; the
+  list leaves out authors without an active account and `DELETE` works for one that has just become
+  unavailable, so the extra row never occurs. The handoff's 409 "already following" does not exist (both
+  calls are safe to repeat). The public page keeps its existing header (role, joined month, post and comment
+  counts); the design's simplified card is PWDRZ-189's to change.
+- **Checks:** `FollowControl` and `FollowingList` integration tests through the real ApiClient, `useSetFollow`
+  (confirmed writes, the dropped-answer guard, the 404), the profile and author pages; and on the real stack
+  `e2e/tests/author-following.spec.ts`: follow, reload, the profile list, an account change in one tab,
+  unfollow with Undo; a comment and an upvote in a thread follow nobody while watching it, and following does
+  not change a watch (and the reverse), checked against `/users/me/follows` and `/users/me/subscriptions`; a guest,
+  the own page, a failing gateway with Retry on both screens; and 1280/390/320 px in both themes with every
+  word at 4.5:1 or more and a visible focus ring.
+
 ## Public author profile (PWDRZ-189)
 
 `/users/:username` is the public page of an author, open to everyone, a guest included. It reads

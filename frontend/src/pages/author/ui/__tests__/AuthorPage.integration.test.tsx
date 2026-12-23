@@ -251,14 +251,18 @@ describe('the address and the account', () => {
   });
 });
 
-describe('the own username', () => {
-  const me = { ...PROFILE, email: 'alice@example.com', status: 'ACTIVE' };
+const ME = {
+  ...PROFILE,
+  email: 'alice@example.com',
+  status: 'ACTIVE',
+};
 
+describe('the own username', () => {
   it('is the same read-only view, with a way to the own profile and no editor', async () => {
     mock.onGet('/users/alice').reply(200, PROFILE);
     mock.onGet('/forum/posts').reply(200, posts([1], 0, true));
     const { client } = renderPage();
-    signInUser(client, me);
+    signInUser(client, ME);
 
     expect(await screen.findByRole('link', { name: 'Open your profile' })).toHaveAttribute(
       'href',
@@ -273,9 +277,59 @@ describe('the own username', () => {
     mock.onGet('/users/alice').reply(200, PROFILE);
     mock.onGet('/forum/posts').reply(200, posts([1], 0, true));
     const { client } = renderPage();
-    signInUser(client, { ...me, id: 9, username: 'bob' });
+    signInUser(client, { ...ME, id: 9, username: 'bob' });
 
     await screen.findByRole('heading', { level: 1, name: 'Alice A.' });
     expect(screen.queryByRole('link', { name: 'Open your profile' })).toBeNull();
+  });
+});
+
+describe('the Follow control (PWDRZ-228)', () => {
+  const followRequests = () =>
+    mock.history.get.filter((call) => call.url === '/users/alice/follow');
+
+  beforeEach(() => {
+    mock.onGet('/users/alice').reply(200, PROFILE);
+    mock.onGet('/forum/posts').reply(200, posts([1], 0, true));
+  });
+
+  it('is in the header card for a member who looks at someone else, and reads the relation', async () => {
+    mock.onGet('/users/alice/follow').reply(200, { following: false });
+    const { client } = renderPage();
+    signInUser(client, { ...ME, id: 9, username: 'bob' });
+
+    const card = await screen.findByRole('region', { name: 'Profile' });
+    expect(await within(card).findByRole('button', { name: 'Follow alice' })).toBeVisible();
+    expect(followRequests()).toHaveLength(1);
+  });
+
+  it('shows a guest the button, asks nothing about the relation, and asks to sign in when it is pressed', async () => {
+    renderPage();
+    const user = userEvent.setup();
+
+    const card = await screen.findByRole('region', { name: 'Profile' });
+    await user.click(await within(card).findByRole('button', { name: 'Follow alice' }));
+
+    expect(screen.getByRole('group', { name: 'Sign in to follow authors' })).toBeVisible();
+    expect(followRequests()).toHaveLength(0);
+  });
+
+  it('is not offered on the own page, and nothing about the relation is asked', async () => {
+    const { client } = renderPage();
+    signInUser(client, ME);
+
+    await screen.findByRole('link', { name: 'Open your profile' });
+    expect(screen.queryByRole('button', { name: /^Follow|^Following/ })).toBeNull();
+    expect(followRequests()).toHaveLength(0);
+  });
+
+  it('is not offered for an author who is not available', async () => {
+    mock.onGet('/users/alice').reply(404, { title: 'Not Found' });
+    const { client } = renderPage();
+    signInUser(client, { ...ME, id: 9, username: 'bob' });
+
+    await screen.findByText(/not available/i);
+    expect(screen.queryByRole('button', { name: /Follow/ })).toBeNull();
+    expect(followRequests()).toHaveLength(0);
   });
 });
