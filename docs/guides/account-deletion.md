@@ -42,10 +42,20 @@ regular backend is up.
 
 ### Erase one account under a verified exceptional request
 
-Use your deployment's approved support process to verify the requester, the affected account and
-the authorization for immediate erasure. [PWDRZ-226](https://project-wdrz.atlassian.net/browse/PWDRZ-226)
-tracks the project's support procedure. Then obtain the account's internal numeric `users.id` in
-the target database. IDs are local to an instance.
+Start from an approved support case. Before operating on a database, check that the case confirms
+the requester's identity, the exact Orbita account and deployment, and authorization for immediate
+erasure. The internal support process establishes those facts. An email address or username alone
+is insufficient. Keep the case and verification material in the restricted support channel.
+
+For an ordinary request, direct the user to the [self-service workflow](../user-guide.md#account-deletion-and-cancellation).
+If the deadline has passed, explain that cancellation has closed, even if erasure is still pending.
+For a delayed due request, check `status` and use `run-due` as needed. A request to erase an account
+without waiting for the ordinary window follows the exceptional procedure below once approved.
+
+Obtain the account's internal numeric `users.id` in the confirmed database. IDs are local to an
+instance. Run `status` with the same deployment configuration first, and verify the host and port
+against the case. The command checks the database name. Different PostgreSQL servers can use the
+same name.
 
 If you already have the exact verified Orbita username, an operator with authorized database access
 can look up just the numeric ID. With the repository's Compose stack, open `psql` in the PostgreSQL
@@ -75,7 +85,7 @@ docker compose run --rm --no-deps backend account-erasure erase-account devpulse
 ```
 
 In PowerShell, use `$ACCOUNT_ID = Read-Host 'Verified numeric account ID'` followed by the same
-`docker compose run` line. `--confirm-erasure` explicitly authorizes this irreversible operation on
+`docker compose run` line. `--confirm-erasure` explicitly confirms this irreversible operation on
 the ID you supplied. The command reports `Account erased.` or `Account already absent.`. The latter
 means no account with that ID was present when the command ran.
 
@@ -123,6 +133,42 @@ Check database availability and deployment settings. After addressing the cause,
 wait for the next hourly cycle, then check `status` again. The logs show totals without account
 identifiers. To retry a failed exceptional operation, verify the same target and authorization
 before repeating `erase-account`.
+
+### Verify an exceptional erasure
+
+To rehearse the procedure, use an isolated deployment and two synthetic accounts. Sign in as the
+target account and publish a post. Have the other account reply. Keep the original post link and
+both browser sessions. Have a second team member follow the approved-case, lookup and operator
+steps above for the target account.
+
+After the command exits, repeat the read-only lookup in the same database. The target username
+should have no matching row. Check that the target's old session no longer has account access.
+Open the old public post link as a guest or the other member. The neutral discussion should still
+show the other member's reply, with the original title, body and attribution cleared. Check that
+the other account still works. A repeat on the same synthetic ID should report `Account already
+absent.` with exit code `0`.
+
+For a real case, use an authorized read-only check for the original target ID and verify affected public
+content where applicable. Record the deployment, release, time, command result and checks against
+the case reference. Treat `Account already absent.` as an observation and reconcile the target and
+any previous outcome before confirming erasure. After verification, support replies through the
+approved channel with the outcome. On failure or uncertainty, keep the case open for investigation.
+Keep case details, credentials and personal data out of repository evidence and shared logs.
+
+### Backups and recovery
+
+Scheduled database backups are outside the MVP plan. The Compose `postgres_data` volume is live
+storage. Before using database backups for a deployment, establish their actual retention period,
+access rules, expiry process and the source of truth for erasures made after a recovery point.
+Include any backups or snapshots supplied by the hosting provider.
+
+Restore older copies in isolation with the erasure schedule paused and user traffic blocked.
+Determine which completed manual and scheduled erasures the restored database already includes.
+Use a trusted record covering the time since the recovery point to verify each remaining target and
+repeat confirmed erasures through the same command. Reconcile cancellations before resuming the
+schedule. Verify that erased accounts and cleared data are absent before reopening the service.
+Keep the restored database isolated when the record is incomplete or a target is ambiguous. A
+support inbox covers manual cases, and the scheduler's aggregate counts cannot identify accounts.
 
 ### Pause and resume the schedule
 

@@ -1,5 +1,5 @@
 import { transferableAbortController } from 'node:util';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, matchRoutes, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
@@ -366,3 +366,16 @@ describe('the data and privacy page (PWDRZ-218)', () => {
     );
   });
 });
+
+it.each(['/forum', '/privacy', '/login', '/register', '/account-deletion/cancel'])(
+  'shows the public support address in the footer of %s alongside storage settings',
+  async (path) => {
+    await open(path);
+
+    const footer = within(await screen.findByRole('contentinfo'));
+    const address = footer.getByText('orbita.support.team@gmail.com', { exact: true });
+    expect(address).toBeVisible();
+    expect(address.closest('a, button')).toBeNull();
+    expect(footer.getByRole('button', { name: 'Storage settings' })).toBeVisible();
+  }
+);

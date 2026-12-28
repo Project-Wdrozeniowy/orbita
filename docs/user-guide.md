@@ -119,26 +119,30 @@ and a full copy of your personal data are unavailable through CSV.
 
 ## Account deletion and cancellation
 
-Account deletion is currently unavailable. The **Delete account** control in
-**Settings → Account → Danger zone** is disabled.
+Open **Settings → Account → Danger zone → Delete account** and confirm with
+your current password. Orbita signs you out, revokes your other sessions and
+hides your profile, public analytics summary and authored content. Other
+participants’ replies in accessible discussions remain readable.
 
-**Planned for Sprint 10.** After you confirm a deletion request with your
-credentials, Orbita will end your active sessions and hide your profile, public
-analytics summary and authored content. Other participants’ permitted replies
-will remain reachable while the request is pending. You will have 14 days from
-confirmation to cancel using a dedicated action that verifies your credentials
-while you are signed out. Signing in normally does not cancel the request. Before
-the deadline, cancellation will restore the previous visibility of your profile
-and content.
-After the deadline, cancellation will be unavailable even if processing is still
-pending. Permanent erasure will run on the next successful scheduled cycle.
-Where a formerly public thread is retained, a neutral record will keep permitted
-replies by other people accessible. It will omit your cleared content and
-attribution.
+You have 14 days from confirmation to cancel. Use the deadline shown after
+confirmation. While signed out, choose **Cancel account deletion** on the sign-in
+page and enter your Orbita username and password. A successful cancellation
+restores your previous visibility and lets you sign in again. Ordinary sign-in
+does not cancel the request.
 
-`TODO(PWDRZ-139)` — Confirm availability, the deadline and cancellation steps,
-and the retained-reply behaviour in the submitted build. The support route and
-manual procedure require separate verification.
+At the deadline, cancellation closes. Permanent erasure runs on the next
+successful scheduled cycle, normally hourly, so processing can follow the
+deadline. Once erasure finishes, an old link to a formerly public post can
+still open a neutral discussion with other people’s replies. Orbita clears
+your original post and author attribution and closes the discussion to new
+comments and votes. Previously private or restricted discussions stay closed.
+
+For help with an account deletion or a request that needs separate handling,
+use the address in the footer, `orbita.support.team@gmail.com`. Give a brief
+description of your request and keep your password and sign-in codes private.
+
+`TODO(PWDRZ-139)` — Recheck these steps and the retained discussion on the final
+submission revision.
 [Request and cancellation (PWDRZ-222)](https://project-wdrz.atlassian.net/browse/PWDRZ-222),
 [retained replies (PWDRZ-223)](https://project-wdrz.atlassian.net/browse/PWDRZ-223),
 [scheduled erasure (PWDRZ-224)](https://project-wdrz.atlassian.net/browse/PWDRZ-224),

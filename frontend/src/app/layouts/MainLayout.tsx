@@ -5,6 +5,7 @@ import { MAIN_CONTENT_ID } from '@/shared/constants/landmarks.const';
 import SkipLink from '@/shared/ui/SkipLink';
 import DataPageLink from '@/shared/ui/DataPageLink';
 import SiteCredit from '@/shared/ui/SiteCredit';
+import SupportContact from '@/shared/ui/SupportContact';
 import Header from '@/widgets/header/Header';
 import MobileTabBar from '@/widgets/header/ui/MobileTabBar';
 import { StorageSettingsButton } from '@/widgets/consent-banner';
@@ -53,6 +54,7 @@ export default function MainLayout() {
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             <DataPageLink />
             <StorageSettingsButton />
+            <SupportContact />
           </div>
         </div>
       </footer>

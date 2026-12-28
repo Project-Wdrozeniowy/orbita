@@ -1,5 +1,5 @@
 export const DATA_PAGE_INTRO =
-  'What Orbita keeps, why, who can see it and what you can change. This describes the closed demo; it is not a privacy policy. A full export of your data and account deletion are not available yet.';
+  'Learn what Orbita keeps, why, who can see it and what you can change. You can request account deletion in Settings. A full data export is unavailable. For help with your data, use the support address in the footer.';
 export const DATA_GUEST_TEXT = 'to see your own details and choices here.';
 export const DATA_GUEST_LINK = { label: 'Sign in', to: '/login' } as const;
 export const DATA_SESSION_LOADING_LABEL = 'Loading your details';
