@@ -74,6 +74,40 @@ async function layoutSettled(page: Page) {
     .toBeGreaterThanOrEqual(3);
 }
 
+test('the support address and storage settings fit both footers on desktop and mobile', async ({
+  page,
+}) => {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/privacy', '/account-deletion/cancel']) {
+      await test.step(`${path} at ${width}px`, async () => {
+        await page.goto(path);
+        const footer = page.getByRole('contentinfo');
+        await expect(
+          footer.getByText('orbita.support.team@gmail.com', { exact: true })
+        ).toBeVisible();
+        await layoutSettled(page);
+        expect(await noSideScroll(page)).toBe(true);
+
+        if (path === '/privacy') {
+          await expect(
+            footer.getByRole('link', { name: 'How Orbita uses your data' })
+          ).toBeVisible();
+          await endOfPageClear(page, width, path);
+        }
+        await test.info().attach(`footer-${path.split('/').at(-1)}-${width}`, {
+          body: await footer.screenshot(),
+          contentType: 'image/png',
+        });
+        await footer.getByRole('button', { name: 'Storage settings' }).click();
+        await expect(page.getByRole('dialog', { name: 'Storage settings' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(footer.getByRole('button', { name: 'Storage settings' })).toBeFocused();
+      });
+    }
+  }
+});
+
 // The sign-in and sign-up pages are a standalone layout (no top bar, no bottom bar): only the
 // overflow check applies to them.
 const standalone = (path: string) => path === '/login' || path === '/register';
