@@ -77,7 +77,9 @@ npm run bootstrap
 If Java/Compose prerequisites are already checked, `npm ci` is the install-only
 alternative. Use one of these commands; bootstrap includes the locked install.
 
-### 3. Start development
+### 3. Choose a local launch
+
+#### Normal use
 
 From the repository root:
 
@@ -95,12 +97,66 @@ source with hot reload. Configure root and gateway `.env` files first; frontend 
 frontend/gateway; Compose data and services remain. Stop those explicitly with
 `docker compose stop` when desired. Do not also run the Compose gateway on 3000.
 
+On an empty PostgreSQL volume, Flyway creates the schema, seven default forum
+categories and the initial collection timestamp for intentional post openings.
+Register, sign in, publish to a default category and open your post. Restarts
+keep your data and the original timestamp. Normal use starts without sample
+accounts, posts or events.
+
+#### Optional demo for the defence
+
+After the environment setup above, run from the root with a local Docker Engine
+and a current Docker Compose supporting `!reset` and `!override`:
+
+```bash
+npm run demo
+```
+
+Open [the demo](http://127.0.0.1:3200) after the command reports readiness.
+[Gateway health](http://127.0.0.1:3200/health) and
+[forum categories](http://127.0.0.1:3200/api/forum/categories) should both return
+HTTP 200. The first run builds the images, applies Flyway and loads 69 days of
+fictional activity into a separate Compose project and PostgreSQL volume. Use
+`127.0.0.1` for the demo and `localhost` for normal use to keep their session cookies separate.
+
+1. Before opening posts in the browser, run the API check printed by the launcher
+   with its UTC anchor. This checks the original figures before your actions change them.
+2. As a guest, browse categories and tags, then read the
+   [library budget discussion](http://127.0.0.1:3200/forum/demo-3-0) and
+   [repair café discussion](http://127.0.0.1:3200/forum/demo-5-1).
+   On [Analytics](http://127.0.0.1:3200/dashboard), compare 7 and 30 days.
+   In the 30-day table, look three days before the anchor for a peak and nine days
+   before it for a measured zero. The current comparison window includes a partial UTC day.
+3. Sign in as `demo_ben` and `demo_ana` in separate browser profiles, or sign out
+   before switching users. Both are members. Inspect your own activity, the
+   Following list and watched discussions. Vote or comment on the other
+   member's post. As Ben, open the library post's **Analytics** and expand
+   **Daily openings** to trace the series to that post. Ana's public summary is
+   enabled. Ben's summary is private.
+
+The demo-only password for both members is `orbita-demo-only`. The same
+password applies to the optional `demo_admin` administrator and `demo_cleo`
+member used in the visibility check. Use these credentials only in the demo.
+
+Use `npm run demo -- stop` to stop the demo and return to the normal URL.
+Running `npm run demo` again preserves the saved anchor, content and sessions.
+To restore the synthetic baseline, use `npm run demo -- reset --confirm-reset`.
+This explicitly replaces demo accounts and forum data, restores the seven
+demo categories and ends all demo sessions. Normal data is isolated.
+
+If startup fails, check Docker is running locally, ports 3200 and 3201 are free
+for the demo, and `.env` has the configured PostgreSQL password. Inspect
+`docker compose -p orbita-demo -f docker-compose.yml -f tools/demo-data/compose.yml logs --tail 100 postgres backend gateway`.
+See the [dataset guide](tools/demo-data/README.md) for anchors, reset refusals,
+expected values and the verification record.
+
 ## Root commands
 
 | Command            | Purpose                                                    |
 | ------------------ | ---------------------------------------------------------- |
 | `npm run check`    | Lint, typecheck and formatting                             |
 | `npm run build`    | Build static frontend, gateway and backend                 |
+| `npm run demo`     | Start or resume the isolated local defence demo            |
 | `npm test`         | Service coverage gates; backend uses an owned temporary DB |
 | `npm run test:e2e` | Isolated real-stack browser/integration gate               |
 | `npm run validate` | Full build/check/coverage/E2E requirements                 |

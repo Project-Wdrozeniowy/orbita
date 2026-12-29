@@ -1,128 +1,86 @@
 # Synthetic analytics demo dataset
 
-A known, varied forum history for exploring the analytics screens and for the defence (PWDRZ-187).
-It is **synthetic**: every account, post, comment, vote and opening is invented, and it is meant
-only for a dedicated demo database. It is separate from the small fixtures the E2E tests create.
+This local demo contains a fictional community and 69 UTC days of activity for the Orbita defence.
+All accounts, discussions, votes and openings are synthetic. E2E uses its own separate fixtures.
 
-| File                 | Purpose                                                                         |
-| -------------------- | ------------------------------------------------------------------------------- |
-| `load-demo-data.sql` | The loader. Replaces the forum content of the demo database in one transaction. |
-| `oracle.mjs`         | Expected figures, computed independently of the SQL. Prints the tables below.   |
-| `check.mjs`          | Compares a running instance with the oracle through the public API.             |
+## Start, stop and reset
 
-## What it contains
+Follow the [root setup](../../README.md#getting-started), then run `npm run demo`.
+Open [Orbita Demo](http://127.0.0.1:3200) after the command prints its readiness result and UTC
+anchor. The gateway and forum readiness URLs and the guest/member walkthrough are in the
+[root README](../../README.md#optional-demo-for-the-defence).
 
-- **History:** 69 UTC days before the _anchor day_ (default: the UTC day you load it). The anchor
-  day itself stays empty, so the figures do not depend on the time of loading. This covers two
-  full 30-day windows.
-- **Accounts:** 10 members (`demo_ana`, `demo_ben`, `demo_cleo`, `demo_dan`, `demo_eva`,
-  `demo_finn`, `demo_gia`, `demo_hugo`, `demo_iris`, `demo_jon`) and the administrator
-  `demo_admin`.
-  - All accounts share the password `orbita-demo-only`, which exists only in this dataset.
-  - E-mail addresses use the reserved domain `demo.orbita.invalid`.
-- **Content:**
-  - Posts in all seven default categories and without a category, with one to three of six tags.
-  - Comments, votes and post openings.
-  - Quiet days with no posts or comments: 9, 10, 11, 25, 41, 42 and 55 days before the anchor.
-  - Peaks: 3 days before the anchor with 9 posts, 34 days before with 7, and two much-opened
-    posts, `demo-3-0` and `demo-34-0`.
-- **Controls:**
-  - draft and deleted posts, which must never appear in public figures;
-  - locked posts, which do count;
-  - hidden and deleted comments, which do not count;
-  - comments on hidden posts.
-- **Profile summaries:** `demo_ana` publishes its analytics summary. Every other account keeps the
-  private default, `demo_ben` among them. `demo_cleo` is the account to publish and revoke with. A
-  revoked summary is stored like one that was never published, so the check goes through the
-  change itself.
-- **Labels:** display names end with `(synthetic)` and post titles start with `[Demo]`. Slugs
-  are `demo-<days before anchor>-<n>`.
-- **Counters:** consistent with the data, as the application keeps them: view, comment and vote
-  counts, post counts per tag and per author.
+| Command                                                     | Effect                                                                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run demo`                                              | On first use, creates the demo database, migrates it and seeds today's UTC anchor. On later runs, starts the existing data and prints the saved anchor. |
+| `npm run demo -- start --anchor YYYY-MM-DD`                 | Choose an anchor on the first load. An existing demo with a different anchor requires an explicit reset.                                                |
+| `npm run demo -- stop`                                      | Stops the demo services and retains the data and sessions in PostgreSQL.                                                                                |
+| `npm run demo -- reset --confirm-reset`                     | Replaces the demo dataset at its saved anchor, restores default categories and clears all demo sessions.                                                |
+| `npm run demo -- reset --confirm-reset --anchor YYYY-MM-DD` | Performs the same replacement with the requested anchor.                                                                                                |
 
-## Safety
+The launcher uses the `orbita-demo` Compose project and the `orbita_demo` database on its
+own volume. Only its gateway is published, on loopback. It reads `.env` for standard
+settings and selects the demo database internally. Stop the demo and use the normal
+`localhost` URL to return to regular use. Either stack can run independently.
 
-The loader changes nothing and exits with an error unless all of these hold:
+The transaction in `load-demo-data.sql` checks the database name, exact target
+confirmation, successful Flyway V15 migration, the marker provisioned when the demo
+volume was first created, and the IDs and synthetic addresses of the seeded accounts.
+The reset mode is explicit, and the launcher pauses backend writes during loading.
+An existing volume without the marker, an unexpected account, or an account-erasure
+placeholder causes a refusal rather than data replacement. Keep any volume whose
+contents you need. The launcher retains volumes. If the demo state is
+disposable, archive or remove only the positively identified demo volume before
+starting again. Leave the normal volume in place.
 
-1. The database name ends with `_demo`.
-2. The same name is passed as `-v confirm=<name>`.
-3. Flyway has migrated the database to V13 or later.
-4. Every account in it has an `@demo.orbita.invalid` address. The placeholder `-`, which keeps the
-   discussions of erased accounts, is allowed.
+## What to explore
 
-Because of the last rule, the loader never deletes a real account. If someone registered during a
-demo, reset by recreating the database (below).
+- `demo_ana` and `demo_ben` are members. `demo_cleo` is the member used for the
+  publish/revoke check, and `demo_admin` is the optional administrator. Other members
+  are `demo_dan`, `demo_eva`, `demo_finn`, `demo_gia`, `demo_hugo`, `demo_iris`
+  and `demo_jon`. All use the demo-only password `orbita-demo-only`. Addresses
+  use the reserved domain `demo.orbita.invalid`.
+- Post titles begin with `[Demo]` and display names end with `(synthetic)`. Posts
+  cover seven categories and uncategorized topics with topical tags. Ana and Ben
+  follow each other, and the featured discussions have seeded watchers.
+- `demo-3-0` is Ben’s library budget post with replies about access and measurement.
+  `demo-5-1` is Ana’s repair café post with a conversation about the volunteer queue.
+- Draft and deleted posts and invisible comments provide visibility controls.
+  Locked posts still count as public. Ana's profile summary is public, while Ben's
+  and Cleo's are private by default.
 
-## Load
+## Verify the baseline
 
-1. Create an empty database whose name ends with `_demo` and start the backend on it once, so Flyway creates the schema.
-2. Load the dataset.
-
-With PostgreSQL on the host (16 or later):
+Run the printed command before browsing publications or voting or commenting:
 
 ```bash
-createdb orbita_demo
-# start the backend with SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/orbita_demo, then:
-psql -d orbita_demo -v confirm=orbita_demo -f tools/demo-data/load-demo-data.sql
+node tools/demo-data/check.mjs --anchor YYYY-MM-DD
 ```
 
-With Docker Compose, set `POSTGRES_DB=orbita_demo` in `.env` before the first `docker compose up`.
-This is the database the backend migrates. Then:
+Substitute the launcher's exact UTC date. The checker uses real public and owner REST
+responses through the loopback gateway. It verifies activity and opening coverage,
+the returned comparison intervals, category counts, the feed and visibility controls,
+Ben's own activity and publication metrics, and the author-only daily openings of
+`demo-3-0`. It also signs in as Cleo and, if her summary starts private, publishes and
+revokes it, returning it to private. Any mismatch exits nonzero. Browser navigation to
+a publication can record a new opening, so run this check before the interactive walkthrough.
 
-```bash
-docker compose exec -T postgres psql -U "$POSTGRES_USER" -d orbita_demo -v confirm=orbita_demo < tools/demo-data/load-demo-data.sql
-```
-
-Add `-v anchor=2026-11-11` to place the history before another day.
-
-The loader ends by printing the anchor day and the row counts. They must match the first table
-below. Loading again gives the same content: everything except generated ids and the anchor
-date is identical.
-
-## Reset
-
-Load again. Each load deletes the previous content, signed-in sessions included, and restores the
-seven default categories as seeded. This also undoes category changes made by `demo_admin`.
-
-If the loader refuses because of a non-synthetic account, drop and recreate the database. Start the
-backend once, then load.
-
-## Check
-
-With the gateway running:
-
-```bash
-node tools/demo-data/check.mjs --base http://localhost:3000 --anchor 2026-11-11
-```
-
-Pass the anchor day used when loading (default: today in UTC). The script compares by calendar
-date, so it also works on later days.
-
-It checks:
-
-- the 7- and 30-day public activity rows and totals;
-- the number of public posts in the feed;
-- the counters of the most opened posts;
-- that draft and deleted controls stay hidden;
-- the public comparison of both windows: posts, comments and openings;
-- the posts per category;
-- the daily own activity and the own posts of `demo_ben`, whose summary is private;
-- the summary of `demo_ana`, which is public, of `demo_ben`, which answers 404, and of `demo_cleo`
-  before publishing, while published and after revoking.
-
-It signs in with the demo password, changes only the summary preference of `demo_cleo` and ends with
-it private again. On an instance without the dataset the sign-in fails and nothing is written.
-
-It exits with 1 on any mismatch.
+On `anchor−3` the public table shows **8 posts, 7 comments and 28 openings**.
+On `anchor−9` all three are zero. Ben's library post has **40** baseline
+openings across `anchor−3`, `anchor−2` and `anchor−1` (**14, 13, 13**).
+Choose the 30-day window to see the quiet day. Older anchors can place some of this
+history outside the visible dashboard, even though the baseline is reproducible.
+To bring it forward, explicitly reset with today's UTC date.
 
 ## Expected figures
 
-Printed by `node tools/demo-data/oracle.mjs`. Days count back from the anchor day (0). The rules
-are those of the public activity: published and locked posts, visible comments on them.
+Run `node tools/demo-data/oracle.mjs` to print the independently calculated baseline.
+Day 0 is the anchor. Public figures include published and locked posts and visible
+comments on them.
 
 | Rows   | Accounts | Posts | Comments | Votes | Openings |
 | ------ | -------: | ----: | -------: | ----: | -------: |
-| Loaded |       11 |   163 |      207 |   434 |      512 |
+| Loaded |       11 |   163 |      211 |   434 |      512 |
 
 | Controls         | Count |
 | ---------------- | ----: |
@@ -130,14 +88,14 @@ are those of the public activity: published and locked posts, visible comments o
 | Locked posts     |     6 |
 | Draft posts      |     5 |
 | Deleted posts    |     6 |
-| Visible comments |   180 |
+| Visible comments |   184 |
 | Hidden comments  |    18 |
 | Deleted comments |     9 |
 
 | Window (UTC days, anchor day = 0) | Public posts | Visible comments on public posts |
 | --------------------------------- | -----------: | -------------------------------: |
-| Last 7 days (0-6)                 |           22 |                               25 |
-| Last 30 days (0-29)               |           63 |                               76 |
+| Last 7 days (0-6)                 |           22 |                               29 |
+| Last 30 days (0-29)               |           63 |                               80 |
 | Previous 30 days (30-59)          |           66 |                               73 |
 
 | Day before anchor | Public posts | Visible comments |
@@ -145,9 +103,9 @@ are those of the public activity: published and locked posts, visible comments o
 |                 0 |            0 |                0 |
 |                 1 |            4 |                5 |
 |                 2 |            2 |                4 |
-|                 3 |            8 |                6 |
+|                 3 |            8 |                7 |
 |                 4 |            1 |                2 |
-|                 5 |            4 |                4 |
+|                 5 |            4 |                7 |
 |                 6 |            3 |                4 |
 |                 7 |            2 |                2 |
 |                 8 |            1 |                0 |
@@ -184,14 +142,14 @@ are those of the public activity: published and locked posts, visible comments o
 
 | Account     | Own posts, 7 / 30 days | Own comments, 7 / 30 days | Public summary, 30 days (posts / comments) |
 | ----------- | ---------------------: | ------------------------: | -----------------------------------------: |
-| `demo_ana`  |                  3 / 9 |                     1 / 5 |                                      9 / 5 |
-| `demo_ben`  |                  2 / 7 |                    4 / 11 |                                     7 / 11 |
-| `demo_cleo` |                 3 / 10 |                     5 / 9 |                                     10 / 9 |
+| `demo_ana`  |                  3 / 9 |                     2 / 6 |                                      9 / 6 |
+| `demo_ben`  |                  2 / 7 |                    6 / 13 |                                     7 / 13 |
+| `demo_cleo` |                 3 / 10 |                    6 / 10 |                                    10 / 10 |
 
 | Own posts of `demo_ben`, 30 days | Status    | Openings, window / total | Comments, window / total | Votes up / down |
 | -------------------------------- | --------- | -----------------------: | -----------------------: | --------------: |
 | `demo-3-8`                       | DRAFT     |                    0 / 0 |                    0 / 0 |           0 / 0 |
-| `demo-3-0`                       | PUBLISHED |                  40 / 40 |                    2 / 2 |           2 / 1 |
+| `demo-3-0`                       | PUBLISHED |                  40 / 40 |                    3 / 3 |           2 / 1 |
 | `demo-5-2`                       | PUBLISHED |                    3 / 3 |                    3 / 3 |           2 / 0 |
 | `demo-13-2`                      | PUBLISHED |                    1 / 1 |                    2 / 2 |           3 / 1 |
 | `demo-19-0`                      | PUBLISHED |                    5 / 5 |                    3 / 3 |           2 / 1 |
@@ -201,18 +159,17 @@ are those of the public activity: published and locked posts, visible comments o
 | `demo-34-3`                      | PUBLISHED |                    0 / 3 |                    0 / 2 |           2 / 1 |
 | `demo-35-0`                      | PUBLISHED |                    0 / 1 |                    0 / 3 |           2 / 1 |
 
-The last table shows the ten newest posts. An own comment counts on any post, while the public summary
-counts only comments on public posts. Openings and comments in the window also count on older posts.
+The own-post table shows the ten newest entries. Own activity counts visible comments
+on any post. The public profile summary counts visible comments only on public posts.
 
-These windows are whole days. `GET /api/analytics/public/comparison` ends its current window at the
-time of the request and takes the same length before it, so its previous window starts during a day and
-its figures change with the hour. The check computes them for the exact window in the response.
+The baseline tables use whole UTC days. The real comparison ends at the response's
+read time. Its equal-length previous window may begin partway through a day. The
+checker prints the actual boundaries and computes the expectations for those windows.
 
-Openings are measured from 00:00 UTC of the first synthetic day: the loader sets the collection start
-in `analytics_collection_starts`, so an author's daily openings (`GET /api/analytics/me/posts/{id}/openings`)
-show measured days, with 0 on quiet ones, across the whole history.
+Opening collection begins at 00:00 UTC on the first seeded day. The backend clears
+reader references on detailed opening events after the configured retention period
+(30 days by default). This preserves the opening totals. Staff unique-reader counts
+can change as old reader references are cleared.
 
-The backend keeps who opened a post for 30 days (`app.analytics.opening-detail-retention`). Within an
-hour of starting, it clears the reader of the older synthetic openings and keeps the openings, so every
-figure above stays the same. Only the staff post analytics change: `uniqueViewCount` counts the
-signed-in readers since `uniqueViewCountSince`, at most the last 30 days.
+See the [PWDRZ-249 verification record](../../docs/agent-task-backlog/pwdrz-249-execution.md)
+for the checked revision, commands and observed results.
