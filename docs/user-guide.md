@@ -23,6 +23,29 @@ services and expired sessions, and [Running Locally](../README.md#running-locall
 for the Compose log command and the full-Compose alternative. Any volume reset
 described there deletes the local database. Use it only for disposable data.
 
+## Explore the local demo
+
+Follow the [optional demo launch](../README.md#optional-demo-for-the-defence)
+for credentials, readiness and reset commands. The demo uses a separate database
+and browser host. Post titles start with `[Demo]`, and the accounts, conversations
+and past activity are fictional.
+
+Read the library budget thread and the repair café thread as a guest. Then use
+Ana and Ben to try the same interactions as members. In **Profile**, check your
+own activity and followed authors. In **Watched discussions**, open a discussion
+the member follows. As Ben, go to the library budget publication and open its
+**Analytics** panel to find the author-only daily openings table. Ana has enabled
+her limited public summary. Ben can still see his own analytics with his public
+summary disabled.
+
+The launcher prints the anchor as a UTC date. The seeded history ends the day
+before it. Run the baseline API check before visiting any publications or
+interacting. A browser visit can record an opening, and votes and comments can
+change the figures. A normal demo restart keeps these actions. Use the explicit
+demo reset only when you want to restore the baseline and end existing sessions.
+For a demonstration well after that anchor, explicitly reset with today's UTC
+date to bring the sample peak and quiet days into the dashboard windows.
+
 ## Read the analytics dashboard
 
 The public dashboard shows activity for **7 or 30 days** on a UTC calendar. Today

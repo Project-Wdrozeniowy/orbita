@@ -15,6 +15,7 @@
   "scripts": {
     "bootstrap": "node tools/workspace/bootstrap.mjs",
     "dev": "nx run tooling:dev",
+    "demo": "node tools/demo-data/demo.mjs",
     "build": "nx run-many -t build --projects=frontend,gateway,backend --parallel=3",
     "check": "nx run-many -t lint,typecheck,format-check --projects=frontend,gateway,e2e,tooling --parallel=3",
     "test": "nx run-many -t coverage --projects=frontend,gateway,backend --parallel=3",
