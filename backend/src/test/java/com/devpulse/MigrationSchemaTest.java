@@ -30,6 +30,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
@@ -92,15 +93,30 @@ class MigrationSchemaTest {
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void cleanSchemaHasOnlyTheRequiredForumSeedData() {
-        assertThat(jdbc.queryForList(
-                "SELECT slug FROM categories WHERE is_visible ORDER BY display_order", String.class))
-                .containsExactly("ai", "gaming", "politics", "science", "business", "education", "news");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM categories", Long.class)).isEqualTo(7);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Long.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM posts", Long.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_events", Long.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM spring_session", Long.class)).isZero();
+        // Other migrated-schema tests share the application's schema and may commit fixtures.
+        String schema = "startup_" + UUID.randomUUID().toString().replace("-", "");
+        Flyway fresh = Flyway.configure().dataSource(jdbc.getDataSource())
+                .schemas(schema).cleanDisabled(false).load();
+        try {
+            fresh.migrate();
+            assertThat(jdbc.queryForList(
+                    "SELECT slug FROM %s.categories WHERE is_visible ORDER BY display_order".formatted(schema),
+                    String.class))
+                    .containsExactly("ai", "gaming", "politics", "science", "business", "education", "news");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + ".categories", Long.class))
+                    .isEqualTo(7);
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM " + schema + ".analytics_collection_starts WHERE event_type = 'POST_VIEWED'",
+                    Long.class)).isEqualTo(1);
+            for (String table : List.of("users", "posts", "activity_events", "spring_session")) {
+                assertThat(jdbc.queryForObject("SELECT count(*) FROM " + schema + "." + table, Long.class))
+                        .as("%s on a clean startup", table).isZero();
+            }
+        } finally {
+            fresh.clean();
+        }
     }
 
     @Test
