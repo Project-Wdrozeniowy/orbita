@@ -9,8 +9,9 @@
 export interface ChangePasswordRequest {
   currentPassword: string;
   /**
+   * At least 8 characters and at most 72 bytes in UTF-8, where a character outside ASCII takes 2 to 4 bytes
    * @minLength 8
-   * @maxLength 128
+   * @maxLength 72
    */
   newPassword: string;
 }

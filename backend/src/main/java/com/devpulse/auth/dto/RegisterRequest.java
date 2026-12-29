@@ -1,5 +1,7 @@
 package com.devpulse.auth.dto;
 
+import com.devpulse.common.validation.MaxUtf8Bytes;
+import com.devpulse.common.validation.PasswordPolicy;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -49,10 +51,12 @@ public class RegisterRequest {
 
     /**
      * Plain-text password — hashed with BCrypt before being stored.
-     * Required length: 8–128 characters.
+     * Its length is limited by {@link PasswordPolicy}.
      */
     @NotBlank
-    @Size(min = 8, max = 128)
+    @Size(min = PasswordPolicy.MIN_LENGTH, max = PasswordPolicy.MAX_BYTES)
+    @MaxUtf8Bytes(PasswordPolicy.MAX_BYTES)
+    @Schema(description = PasswordPolicy.DESCRIPTION)
     private String password;
 
     /**

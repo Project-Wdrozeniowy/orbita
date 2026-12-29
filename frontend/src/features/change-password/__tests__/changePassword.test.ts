@@ -28,11 +28,11 @@ describe('getPasswordChangeError', () => {
   it('puts a rejected field under that field, in our words', () => {
     const error = httpError(400, {
       status: 400,
-      errors: { newPassword: 'size must be between 8 and 128' },
+      errors: { newPassword: 'must be at most 72 bytes in UTF-8' },
     });
     const result = getPasswordChangeError(error);
     expect(result.fields).toEqual({ newPassword: PASSWORD_FIELD_ERRORS.newRejected });
-    expect(JSON.stringify(result)).not.toContain('size must be');
+    expect(JSON.stringify(result)).not.toContain('UTF-8');
   });
 
   it('maps a rejected current password field too', () => {

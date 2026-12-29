@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import PasswordChangeConfirm from '@/features/change-password/PasswordChangeConfirm';
 import {
-  NEW_PASSWORD_MIN_LENGTH,
   PASSWORD_CHANGED_MESSAGE,
   PASSWORD_FIELDS,
 } from '@/features/change-password/changePassword.const';
+import { PASSWORD_MIN_LENGTH } from '@/shared/constants/password.const';
 import {
   getPasswordChangeError,
   toChangePasswordRequest,
@@ -129,7 +129,7 @@ export default function ChangePasswordForm() {
       <FormField
         label="New password"
         id="password-new"
-        hint={`At least ${NEW_PASSWORD_MIN_LENGTH} characters.`}
+        hint={`At least ${PASSWORD_MIN_LENGTH} characters.`}
         error={errors.newPassword?.message}
       >
         <input
