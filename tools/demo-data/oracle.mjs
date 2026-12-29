@@ -44,6 +44,19 @@ export const PROFILE_CONTROLS = [
   [3, 'demo_cleo'],
 ];
 
+// Extra messages in the authored discussion fixtures, as day, member and UTC hour.
+const EDITORIAL_COMMENTS = new Map([
+  ['demo-3-0', [[3, 2, 17]]],
+  [
+    'demo-5-1',
+    [
+      [5, 2, 16],
+      [5, 3, 18],
+      [5, 1, 19],
+    ],
+  ],
+]);
+
 /**
  * Every post with what the loader derives from it; `k` is days before the anchor.
  * `at` and `openingTimes` are milliseconds after 00:00 UTC of the anchor day, so they are negative.
@@ -56,6 +69,7 @@ export function posts() {
       const isPublic = status === 'PUBLISHED' || status === 'LOCKED';
       const author = 1 + ((k * 3 + j) % 8);
       const category = (k + 2 * j) % 8;
+      const slug = `demo-${k}-${j}`;
       const comments = [];
       const openingTimes = [];
       if (status !== 'DRAFT') {
@@ -70,6 +84,9 @@ export function posts() {
             status: n % 13 === 0 ? 'HIDDEN' : n % 17 === 5 ? 'DELETED' : 'VISIBLE',
           });
         }
+      }
+      for (const [day, member, hour] of EDITORIAL_COMMENTS.get(slug) ?? []) {
+        comments.push({ day, author: member, at: -day * DAY + hour * HOUR, status: 'VISIBLE' });
       }
       let votes = 0;
       let score = 0;
@@ -87,7 +104,7 @@ export function posts() {
       result.push({
         k,
         j,
-        slug: `demo-${k}-${j}`,
+        slug,
         status,
         isPublic,
         author,
@@ -189,7 +206,7 @@ export function ownPosts(member, days, all = posts()) {
     }));
 }
 
-/** Row counts the loader prints when it finishes. */
+/** Expected row counts immediately after loading. */
 export function loadedRows(all = posts()) {
   return {
     accounts: ACCOUNTS,

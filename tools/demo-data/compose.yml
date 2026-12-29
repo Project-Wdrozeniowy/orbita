@@ -1,0 +1,59 @@
+x-demo-labels: &demo-labels
+  org.orbita.local-demo: 'true'
+
+services:
+  postgres:
+    labels: *demo-labels
+    environment:
+      POSTGRES_DB: orbita_demo
+    ports: !reset []
+    volumes:
+      - ./tools/demo-data/init-demo.sql:/docker-entrypoint-initdb.d/10-orbita-demo.sql:ro
+      - ./tools/demo-data/load-demo-data.sql:/orbita-demo/load-demo-data.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d orbita_demo']
+      interval: 2s
+      retries: 20
+  redis:
+    labels: *demo-labels
+    ports: !reset []
+  backend:
+    labels: *demo-labels
+    ports: !reset []
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orbita_demo
+      COOKIE_SECURE: 'false'
+      WS_ALLOWED_ORIGINS: http://127.0.0.1:3200
+      AI_API_KEY: ''
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'wget',
+          '-q',
+          '-T',
+          '3',
+          '-O',
+          '/dev/null',
+          'http://127.0.0.1:8080/api/forum/categories',
+        ]
+      interval: 3s
+      start_period: 30s
+      retries: 50
+  gateway:
+    labels: *demo-labels
+    ports: !override ['127.0.0.1:3200:3000']
+    environment:
+      CORS_ORIGINS: http://127.0.0.1:3200
+      TRUSTED_PROXY_CIDRS: ''
+      # Same-origin SPA, with development HTTP cookie settings for this loopback origin.
+      NODE_ENV: development
+
+volumes:
+  postgres_data:
+    labels: *demo-labels
+  redis_data:
+    labels: *demo-labels
+networks:
+  devpulse-net:
+    labels: *demo-labels

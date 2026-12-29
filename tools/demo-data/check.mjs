@@ -1,6 +1,6 @@
 // Compares a running instance loaded with the synthetic demo dataset to the oracle (PWDRZ-187).
 //
-//   node tools/demo-data/check.mjs [--base http://localhost:3000] [--anchor YYYY-MM-DD]
+//   node tools/demo-data/check.mjs [--base http://127.0.0.1:3200] --anchor YYYY-MM-DD
 //
 // --anchor is the day the dataset was loaded for (default: today in UTC). Figures are
 // compared by calendar date, so the check also works on later days.
@@ -10,6 +10,8 @@
 
 import { parseArgs } from 'node:util';
 import {
+  DAY,
+  LAST_DAY,
   ownDay,
   ownPosts,
   posts,
@@ -21,19 +23,27 @@ import {
 
 const { values } = parseArgs({
   options: {
-    base: { type: 'string', default: 'http://localhost:3000' },
+    base: { type: 'string', default: 'http://127.0.0.1:3200' },
     anchor: { type: 'string', default: new Date().toISOString().slice(0, 10) },
   },
 });
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const base = new URL(values.base);
+if (
+  !['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname) ||
+  !['http:', 'https:'].includes(base.protocol) ||
+  base.href !== `${base.origin}/`
+) {
+  throw new Error('--base must be a loopback HTTP(S) origin for the synthetic demo.');
+}
 const anchor = Date.parse(`${values.anchor}T00:00:00Z`);
-if (Number.isNaN(anchor)) {
+if (Number.isNaN(anchor) || new Date(anchor).toISOString().slice(0, 10) !== values.anchor) {
   console.error(`Invalid --anchor ${values.anchor}; use YYYY-MM-DD`);
   process.exit(2);
 }
 
 const all = posts();
+const collectedFrom = anchor - LAST_DAY * DAY;
 let failures = 0;
 
 function expectEqual(label, actual, expected) {
@@ -44,10 +54,17 @@ function expectEqual(label, actual, expected) {
   );
 }
 
-async function get(path) {
-  const response = await fetch(`${values.base}/api${path}`, {
-    headers: { Accept: 'application/json' },
+function request(path, options = {}) {
+  return fetch(`${base.origin}/api${path}`, {
+    ...options,
+    headers: { Accept: 'application/json', ...options.headers },
+    signal: AbortSignal.timeout(10_000),
+    redirect: 'error',
   });
+}
+
+async function get(path) {
+  const response = await request(path);
   return { status: response.status, body: response.ok ? await response.json() : null };
 }
 
@@ -56,10 +73,23 @@ for (const period of ['7d', '30d']) {
   expectEqual(`GET /analytics/public/activity?period=${period} status`, status, 200);
   if (!body) continue;
   const expected = body.days.map((day) => {
-    const k = Math.round((anchor - Date.parse(`${day.date}T00:00:00Z`)) / DAY_MS);
-    return { date: day.date, ...publicDay(k, all) };
+    const date = Date.parse(`${day.date}T00:00:00Z`);
+    const measured = date >= collectedFrom;
+    return {
+      date: day.date,
+      ...publicDay((anchor - date) / DAY, all),
+      openingsMeasured: measured,
+      openings: measured ? publicBetween(date - anchor, date - anchor + DAY, all).openings : null,
+    };
   });
-  const actual = body.days.map(({ date, posts: p, comments }) => ({ date, posts: p, comments }));
+  const actual = body.days.map(({ date, posts: p, comments, openingsMeasured, openings }) => ({
+    date,
+    posts: p,
+    comments,
+    openingsMeasured,
+    openings,
+  }));
+  expectEqual(`${period} daily rows count`, actual.length, Number.parseInt(period, 10));
   expectEqual(`${period} daily rows`, actual, expected);
   expectEqual(
     `${period} totals`,
@@ -94,18 +124,37 @@ for (const status of ['DRAFT', 'DELETED']) {
 }
 
 /** Days before the anchor of a UTC day or instant. */
-const before = (date) => Math.round((anchor - Date.parse(date)) / DAY_MS);
+const before = (date) => Math.round((anchor - Date.parse(date)) / DAY);
 /** A window of the API relative to the anchor, as the oracle counts it. */
 const expectedIn = (window) =>
   publicBetween(Date.parse(window.start) - anchor, Date.parse(window.end) - anchor, all);
 
 for (const period of ['7d', '30d']) {
   const { body } = await get(`/analytics/public/comparison?period=${period}`);
+  if (body) {
+    console.log(
+      `${period} comparison UTC windows: ${body.previous.start} to ${body.previous.end}, ${body.current.start} to ${body.current.end}`
+    );
+    const currentLength = Date.parse(body.current.end) - Date.parse(body.current.start);
+    expectEqual(
+      `${period} comparison adjacent equal windows`,
+      [
+        Date.parse(body.previous.end),
+        Date.parse(body.previous.end) - Date.parse(body.previous.start),
+      ],
+      [Date.parse(body.current.start), currentLength]
+    );
+    expectEqual(
+      `${period} opening collection start`,
+      Date.parse(body.openingsCollectedFrom),
+      collectedFrom
+    );
+  }
   for (const name of ['current', 'previous']) {
     const { posts: p, comments, openings } = body?.[name] ?? {};
     // Without any coverage there is no figure to compare.
     const expected = body ? expectedIn(body[name]) : null;
-    if (expected && openings === null) expected.openings = null;
+    if (expected && Date.parse(body[name].end) <= collectedFrom) expected.openings = null;
     expectEqual(`${period} comparison, ${name} window`, { posts: p, comments, openings }, expected);
   }
 
@@ -129,7 +178,7 @@ for (const period of ['7d', '30d']) {
 async function signIn(username) {
   const cookies = new Map();
   const send = async (path, options = {}) => {
-    const response = await fetch(`${values.base}/api${path}`, {
+    const response = await request(path, {
       ...options,
       headers: {
         Accept: 'application/json',
@@ -155,11 +204,47 @@ async function signIn(username) {
   };
   const login = await write('POST', '/auth/login', { username, password: 'orbita-demo-only' });
   expectEqual(`sign-in as ${username}`, login.status, 204);
+  if (login.status !== 204)
+    throw new Error(`Cannot check member data without the ${username} demo session.`);
   return { read: (path) => send(path), write };
 }
 
 // The summary of demo_ben is private, which must not affect the own figures.
 const ben = await signIn('demo_ben');
+const featured = all.find((post) => post.slug === 'demo-3-0');
+const featuredId = (await get(`/forum/posts/${featured.slug}`)).body?.id;
+if (!featuredId) throw new Error(`Cannot find the public demo post ${featured.slug}.`);
+const openingPath = `/analytics/me/posts/${featuredId}/openings?period=30d`;
+expectEqual('guest cannot read owner openings', (await get(openingPath)).status, 401);
+const trend = await ben.read(openingPath);
+expectEqual('Ben can read his post openings', trend.status, 200);
+if (trend.body) {
+  const report = trend.body;
+  expectEqual(
+    'owner openings post and collection start',
+    [report.postId, Date.parse(report.collectedFrom)],
+    [featuredId, collectedFrom]
+  );
+  const start = Date.parse(report.windowStart);
+  const days = Array.from({ length: 30 }, (_, index) => {
+    const date = start + index * DAY;
+    const measured = date >= collectedFrom;
+    const openings = featured.openingTimes.filter(
+      (at) => at >= date - anchor && at < date - anchor + DAY
+    ).length;
+    return {
+      date: new Date(date).toISOString().slice(0, 10),
+      measured,
+      openings: measured ? openings : null,
+    };
+  });
+  expectEqual('Ben daily openings (date, coverage and count)', report.days, days);
+  expectEqual(
+    'Ben total openings for the window',
+    report.totalOpenings,
+    days.reduce((sum, day) => sum + (day.openings ?? 0), 0)
+  );
+}
 for (const period of ['7d', '30d']) {
   const days = Number.parseInt(period, 10);
   const series = (await ben.read(`/analytics/me/activity?period=${period}`)).body;
@@ -198,12 +283,31 @@ await expectSummary(`${published} published summary, 30d`, 1, published, '30d');
 expectEqual(`${unpublished} private summary`, await summaryStatus(unpublished), 404);
 
 const cleo = await signIn(revoked);
+expectEqual(
+  'another member cannot read Ben’s openings',
+  (await cleo.read(openingPath)).status,
+  404
+);
 const visibility = '/users/me/analytics-visibility';
-expectEqual(`${revoked} summary before publishing`, await summaryStatus(revoked), 404);
-await cleo.write('PUT', visibility, { enabled: true });
-await expectSummary(`${revoked} summary while published, 30d`, 3, revoked, '30d');
-await cleo.write('PUT', visibility, { enabled: false });
-expectEqual(`${revoked} summary after revoking`, await summaryStatus(revoked), 404);
+const initialVisibility = await summaryStatus(revoked);
+expectEqual(`${revoked} summary before publishing`, initialVisibility, 404);
+if (initialVisibility === 404) {
+  try {
+    expectEqual(
+      'publish Cleo’s summary',
+      (await cleo.write('PUT', visibility, { enabled: true })).status,
+      200
+    );
+    await expectSummary(`${revoked} summary while published, 30d`, 3, revoked, '30d');
+  } finally {
+    expectEqual(
+      'revoke Cleo’s summary',
+      (await cleo.write('PUT', visibility, { enabled: false })).status,
+      200
+    );
+  }
+  expectEqual(`${revoked} summary after revoking`, await summaryStatus(revoked), 404);
+}
 
 console.log(failures === 0 ? 'All checks passed.' : `${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);
