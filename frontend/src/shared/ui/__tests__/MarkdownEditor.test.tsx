@@ -1,6 +1,6 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import MarkdownEditor from '@/shared/ui/MarkdownEditor';
 
 function Editor({ text = '' }: { text?: string }) {
@@ -22,9 +22,11 @@ describe('MarkdownEditor', () => {
     render(<Editor text="some **bold**" />);
     await user.type(screen.getByRole('textbox'), ' words');
     await user.click(button('Preview'));
+    // Let the real lazy renderer settle and flush its Suspense update before querying the DOM.
+    await act(() => vi.dynamicImportSettled());
 
     const preview = screen.getByRole('region', { name: 'Preview' });
-    expect(await within(preview).findByText('bold')).toContainHTML('<strong');
+    expect(within(preview).getByText('bold')).toContainHTML('<strong');
     expect(preview).not.toHaveTextContent('**');
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('toolbar')).toBeNull();

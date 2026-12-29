@@ -502,19 +502,24 @@ describe('editing an own publication (PWDRZ-190)', () => {
   });
 
   it('uses project limits but does not reject an unchanged long body', async () => {
-    servePost({ content: 'x'.repeat(6000) });
-    mock.onPatch('/forum/posts/hello').reply(200, { ...POST, title: 'Short correction' });
+    const user = userEvent.setup();
+    const content = 'x'.repeat(6000);
+    const longPost = { ...POST, content };
+    servePost(longPost);
+    mock.onPatch('/forum/posts/hello').reply(200, { ...longPost, title: 'Short correction' });
     renderPage(true);
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit post' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit post' }));
     const title = screen.getByLabelText(/^Title/);
-    await userEvent.clear(title);
-    await userEvent.type(title, 'x'.repeat(121));
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const invalidTitle = 'x'.repeat(121);
+    await user.clear(title);
+    await user.paste(invalidTitle);
+    expect(title).toHaveValue(invalidTitle);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('Title must be at most 120 characters')).toBeVisible();
     expect(mock.history.patch).toHaveLength(0);
-    await userEvent.clear(title);
-    await userEvent.type(title, 'Short correction');
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.clear(title);
+    await user.paste('Short correction');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(mock.history.patch).toHaveLength(1));
     expect(JSON.parse(mock.history.patch[0].data)).toEqual({ title: 'Short correction' });
   });
