@@ -92,6 +92,18 @@ class MigrationSchemaTest {
     }
 
     @Test
+    void cleanSchemaHasOnlyTheRequiredForumSeedData() {
+        assertThat(jdbc.queryForList(
+                "SELECT slug FROM categories WHERE is_visible ORDER BY display_order", String.class))
+                .containsExactly("ai", "gaming", "politics", "science", "business", "education", "news");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM categories", Long.class)).isEqualTo(7);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM posts", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_events", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM spring_session", Long.class)).isZero();
+    }
+
+    @Test
     void profileAnalyticsVisibilityDefaultsToPrivateAndRoundTrips() {
         User owner = userRepository.saveAndFlush(user("visibility-default", Role.USER));
         entityManager.clear();
