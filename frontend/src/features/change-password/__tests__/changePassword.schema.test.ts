@@ -27,14 +27,14 @@ describe('changePasswordSchema', () => {
     expect(messages({ ...valid, newPassword: 'short', confirmPassword: 'short' })).toContain(
       PASSWORD_FIELD_ERRORS.newTooShort
     );
-    const long = 'a'.repeat(129);
-    expect(messages({ ...valid, newPassword: long, confirmPassword: long })).toContain(
-      PASSWORD_FIELD_ERRORS.newTooLong
-    );
-    const edge = 'a'.repeat(128);
-    expect(
-      changePasswordSchema.safeParse({ ...valid, newPassword: edge, confirmPassword: edge }).success
-    ).toBe(true);
+    for (const long of ['a'.repeat(73), 'a1' + 'ż'.repeat(36)]) {
+      expect(messages({ ...valid, newPassword: long, confirmPassword: long })).toEqual([
+        PASSWORD_FIELD_ERRORS.newTooLong,
+      ]);
+    }
+    for (const edge of ['a'.repeat(72), 'a1' + 'ż'.repeat(35)]) {
+      expect(messages({ ...valid, newPassword: edge, confirmPassword: edge })).toEqual([]);
+    }
   });
 
   it('requires the repeated password to match', () => {

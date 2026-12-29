@@ -1,6 +1,4 @@
-/** Limits of `POST /users/me/password`; they match the backend validation. */
-export const NEW_PASSWORD_MIN_LENGTH = 8;
-export const NEW_PASSWORD_MAX_LENGTH = 128;
+import { PASSWORD_LENGTH_ERRORS } from '@/shared/constants/password.const';
 
 export const PASSWORD_FIELDS = ['currentPassword', 'newPassword'] as const;
 export type PasswordField = (typeof PASSWORD_FIELDS)[number];
@@ -18,9 +16,9 @@ export const PASSWORD_FIELD_ERRORS = {
   currentRequired: 'Enter your current password',
   currentIncorrect: 'Your current password is incorrect',
   newRequired: 'Enter a new password',
-  newRejected: `This password is not accepted. Use ${NEW_PASSWORD_MIN_LENGTH} to ${NEW_PASSWORD_MAX_LENGTH} characters.`,
-  newTooShort: `Password must be at least ${NEW_PASSWORD_MIN_LENGTH} characters`,
-  newTooLong: `Password must be at most ${NEW_PASSWORD_MAX_LENGTH} characters`,
+  newRejected: PASSWORD_LENGTH_ERRORS.rejected,
+  newTooShort: PASSWORD_LENGTH_ERRORS.tooShort,
+  newTooLong: PASSWORD_LENGTH_ERRORS.tooLong,
   confirmRequired: 'Repeat the new password',
   confirmMismatch: 'Passwords do not match',
 } as const;

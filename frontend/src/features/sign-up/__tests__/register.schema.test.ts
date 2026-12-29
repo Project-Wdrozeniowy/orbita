@@ -1,3 +1,4 @@
+import { PASSWORD_LENGTH_ERRORS } from '@/shared/constants/password.const';
 import { registerSchema } from '../register.schema';
 
 // Local form safeguards. The email, password and display name limits mirror the API;
@@ -49,11 +50,26 @@ describe('display name', () => {
 });
 
 describe('limits of the API', () => {
-  it('rejects a password over 128 characters and an email over 100', () => {
-    const long = 'a1' + 'b'.repeat(127);
-    expect(
-      registerSchema.safeParse({ ...valid, password: long, confirmPassword: long }).success
-    ).toBe(false);
+  it.each(['a1' + 'b'.repeat(70), 'a1' + 'ż'.repeat(35)])(
+    'accepts a password of exactly 72 bytes',
+    (password) => {
+      expect(
+        registerSchema.safeParse({ ...valid, password, confirmPassword: password }).success
+      ).toBe(true);
+    }
+  );
+
+  it.each(['a1' + 'b'.repeat(71), 'a1' + 'ż'.repeat(36)])(
+    'rejects a password over 72 bytes with one message about the limit',
+    (password) => {
+      const result = registerSchema.safeParse({ ...valid, password, confirmPassword: password });
+      expect(result.error?.issues.map(({ path, message }) => [path, message])).toEqual([
+        [['password'], PASSWORD_LENGTH_ERRORS.tooLong],
+      ]);
+    }
+  );
+
+  it('rejects an email over 100 characters', () => {
     expect(
       registerSchema.safeParse({ ...valid, email: `${'a'.repeat(95)}@example.com` }).success
     ).toBe(false);

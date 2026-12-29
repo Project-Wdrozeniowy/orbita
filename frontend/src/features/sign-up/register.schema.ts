@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { PASSWORD_LENGTH_ERRORS, PASSWORD_MIN_LENGTH } from '@/shared/constants/password.const';
+import { fitsPasswordLimit } from '@/shared/lib/passwordLength';
 // The email, password and display name limits mirror backend RegisterRequest. The username
 // character rule and the password letter/number rule are UI-only and stricter than the API.
 
@@ -18,8 +20,8 @@ export const registerSchema = z
     password: z
       .string()
       .min(1, 'Password is required')
-      .min(8, 'Password must be at least 8 characters')
-      .max(128, 'Password must be at most 128 characters')
+      .min(PASSWORD_MIN_LENGTH, PASSWORD_LENGTH_ERRORS.tooShort)
+      .refine(fitsPasswordLimit, PASSWORD_LENGTH_ERRORS.tooLong)
       .regex(/[a-zA-Z]/, 'Password must contain at least one letter')
       .regex(/[0-9]/, 'Password must contain at least one number'),
     confirmPassword: z.string().min(1, 'Please confirm your password'),
