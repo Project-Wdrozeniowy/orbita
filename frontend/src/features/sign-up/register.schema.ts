@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PRIVACY_POLICY_LABEL, TERMS_LABEL } from '@/shared/constants/legalDocuments.const';
 import { PASSWORD_LENGTH_ERRORS, PASSWORD_MIN_LENGTH } from '@/shared/constants/password.const';
 import { fitsPasswordLimit } from '@/shared/lib/passwordLength';
 // The email, password and display name limits mirror backend RegisterRequest. The username
@@ -27,7 +28,7 @@ export const registerSchema = z
     confirmPassword: z.string().min(1, 'Please confirm your password'),
     // Optional, as in the API: empty means "show my username". Trimmed, so a blank value is empty.
     displayName: z.string().trim().max(100, 'Display name must be at most 100 characters'),
-    terms: z.literal(true, 'You must agree to the Terms of Service'),
+    terms: z.literal(true, `You must agree to the ${TERMS_LABEL} and ${PRIVACY_POLICY_LABEL}`),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',

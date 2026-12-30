@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import { MAIN_CONTENT_ID } from '@/shared/constants/landmarks.const';
 import SkipLink from '@/shared/ui/SkipLink';
 import DataPageLink from '@/shared/ui/DataPageLink';
+import LegalLinks from '@/shared/ui/LegalLinks';
 import SiteCredit from '@/shared/ui/SiteCredit';
 import SupportContact from '@/shared/ui/SupportContact';
 import Header from '@/widgets/header/Header';
@@ -52,6 +53,7 @@ export default function MainLayout() {
         <div className="w-full max-w-282.5 mx-auto px-4 lg:px-6 py-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <SiteCredit />
           <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <LegalLinks />
             <DataPageLink />
             <StorageSettingsButton />
             <SupportContact />

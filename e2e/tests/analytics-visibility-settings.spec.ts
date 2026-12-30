@@ -58,7 +58,7 @@ test('the owner enables and disables the public summary; another account sees no
     // Private by default: the page says so, explains before enabling, and the same URL is a 404.
     await signIn(page, account);
     await page.goto('/settings');
-    await page.getByRole('link', { name: 'Privacy' }).click();
+    await page.getByRole('link', { name: 'Privacy', exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/privacy$/);
     await expect(form).toBeVisible();
     await expect(form.getByText('Currently private')).toBeVisible();

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,11 +9,26 @@ import { registerSchema } from '@/features/sign-up/register.schema';
 import type { RegisterFormData } from '@/features/sign-up/register.schema';
 import { useSignUp } from '@/features/sign-up/useSignUp';
 import { DATA_PAGE_PATH, DATA_PAGE_PUBLIC_LABEL } from '@/shared/constants/dataPage.const';
+import {
+  PRIVACY_POLICY_LABEL,
+  PRIVACY_POLICY_PATH,
+  TERMS_LABEL,
+  TERMS_PATH,
+} from '@/shared/constants/legalDocuments.const';
 import { cn } from '@/shared/lib/cn';
 import SocialSignInNotice from '@/shared/ui/SocialSignInNotice';
 import FormField from '@/shared/ui/FormField';
 
+/**
+ * Underlined: colour alone does not tell a link from the words around it. Darker (light theme) and
+ * lighter (dark theme) than the accent, which is below 4.5:1 on the agreement's grey and red tints.
+ */
+const DOCUMENT_LINK =
+  'text-blue-700 hover:text-blue-800 dark:text-blue-300 dark:hover:text-blue-200 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
 export default function RegisterForm() {
+  // Read with each document link, which has no room for "(opens in a new tab)" in its name.
+  const documentsHintId = useId();
   const {
     register,
     handleSubmit,
@@ -135,7 +151,26 @@ export default function RegisterForm() {
             className="w-4 h-4 rounded accent-blue-600"
           />
           <span className="text-fg font-semibold text-sm">
-            I agree to the Terms of Service and Privacy Policy
+            I agree to the{' '}
+            <Link
+              to={TERMS_PATH}
+              target="_blank"
+              rel="noopener"
+              aria-describedby={documentsHintId}
+              className={DOCUMENT_LINK}
+            >
+              {TERMS_LABEL}
+            </Link>{' '}
+            and{' '}
+            <Link
+              to={PRIVACY_POLICY_PATH}
+              target="_blank"
+              rel="noopener"
+              aria-describedby={documentsHintId}
+              className={DOCUMENT_LINK}
+            >
+              {PRIVACY_POLICY_LABEL}
+            </Link>
           </span>
         </label>
         {errors.terms && (
@@ -143,6 +178,9 @@ export default function RegisterForm() {
             {errors.terms.message}
           </p>
         )}
+        <p id={documentsHintId} className="px-4 text-xs text-fg-subtle">
+          Both documents open in a new tab, so what you typed stays here.
+        </p>
         {/* A new tab, so what was typed in the form is not lost. */}
         <Link
           to={DATA_PAGE_PATH}
