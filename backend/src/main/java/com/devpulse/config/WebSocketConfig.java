@@ -23,26 +23,46 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 import org.springframework.web.socket.config.annotation.*;
 
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /** One personal notification path. Post broadcast scaffolding (PWDRZ-35) stays denied. */
 @Configuration @EnableWebSocketMessageBroker @RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+    private static final List<String> LOCAL_ORIGINS = List.of("http://localhost:3001", "http://localhost:3000",
+            "http://127.0.0.1:3001", "http://127.0.0.1:3000");
     private final WebSocketAuthInterceptor authentication;
     private final NotificationConnections connections;
     private final WsHandshake handshake;
-    @Value("${app.ws.allowed-origins:http://localhost:3001,http://localhost:3000}") private String[] origins;
+    @Value("${app.ws.allowed-origins:}") private String configuredOrigins;
+    @Value("${app.ws.public-origin:}") private String publicOrigin;
 
     @Override public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.setErrorHandler(new com.devpulse.websocket.security.WsProtocolErrors());
-        for (String origin : origins) {
-            var uri = java.net.URI.create(origin);
-            if (uri.getHost() == null || !java.util.Set.of("http", "https").contains(uri.getScheme())
-                    || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
-                    || !(uri.getPath().isEmpty() || uri.getPath().equals("/")))
-                throw new IllegalArgumentException("WS origins must be explicit HTTP(S) origins");
-        }
-        if (origins.length == 0) throw new IllegalArgumentException("WS origins are required");
-        registry.addEndpoint("/ws").addInterceptors(handshake).setAllowedOrigins(origins).withSockJS()
+        List<String> origins = configuredOrigins.isBlank() ? new ArrayList<>(LOCAL_ORIGINS)
+                : Arrays.stream(configuredOrigins.split(",", -1)).map(String::strip).toList();
+        if (configuredOrigins.isBlank() && !publicOrigin.isBlank()) origins.add(publicOrigin.strip());
+        String[] allowed = origins.stream().map(WebSocketConfig::exactOrigin).distinct().toArray(String[]::new);
+        registry.addEndpoint("/ws").addInterceptors(handshake).setAllowedOrigins(allowed).withSockJS()
                 .setHttpMessageCacheSize(32).setDisconnectDelay(5000).setStreamBytesLimit(65536);
+    }
+
+    private static String exactOrigin(String origin) {
+        try {
+            var uri = URI.create(origin);
+            String scheme = uri.getScheme();
+            if (uri.getHost() == null || !("http".equals(scheme) || "https".equals(scheme))
+                    || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null
+                    || !(uri.getPath().isEmpty() || uri.getPath().equals("/"))) {
+                throw new IllegalArgumentException();
+            }
+            return scheme + "://" + uri.getRawAuthority();
+        } catch (IllegalArgumentException invalid) {
+            // URI exceptions may include the value of a misconfigured, credential-bearing URL.
+            throw new IllegalArgumentException("WS origins must be explicit HTTP(S) origins");
+        }
     }
     @Bean public ThreadPoolTaskScheduler notificationHeartbeatScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();

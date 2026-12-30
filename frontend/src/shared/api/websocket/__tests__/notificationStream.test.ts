@@ -58,11 +58,11 @@ describe('notification stream', () => {
       refresh: vi.fn().mockResolvedValue(undefined),
       csrf: vi.fn().mockResolvedValue({ headerName: 'X-CSRF-TOKEN', token: 'csrf' }),
       probe: vi.fn().mockResolvedValue(undefined),
-      protocolFailure: vi.fn(),
+      onStatus: vi.fn(),
       signal: controller.signal,
     };
-    const stop = startNotificationStream(actions);
-    return { actions, controller, stop, client: fake.clients[0] };
+    const stream = startNotificationStream(actions);
+    return { actions, controller, ...stream, client: fake.clients[0] };
   }
   it('subscribes only to the personal queue and reconciles after actual subscription readiness', async () => {
     const { actions, client } = setup();
@@ -114,29 +114,130 @@ describe('notification stream', () => {
       client.receive({ body });
     expect(actions.refresh).not.toHaveBeenCalled();
   });
-  it('checks transport authentication after a close and stops after a protocol error', async () => {
-    const { actions, client } = setup();
+  it('stops a confirmed protocol refusal and allows one deliberate restart', async () => {
+    const { actions, client, retry, stop } = setup();
+    client.onStompError();
     client.onWebSocketClose();
+    expect(actions.onStatus).toHaveBeenLastCalledWith('unavailable');
     expect(actions.probe).toHaveBeenCalledOnce();
-    client.onStompError();
-    expect(actions.protocolFailure).toHaveBeenCalledOnce();
-    client.onStompError();
-    client.onWebSocketClose();
-    expect(actions.protocolFailure).toHaveBeenCalledOnce();
-    await client.beforeConnect();
-    expect(client.deactivate).toHaveBeenCalled();
+    expect(client.deactivate).toHaveBeenCalledOnce();
+    retry();
+    retry();
+    expect(fake.clients).toHaveLength(2);
+    expect(actions.onStatus).toHaveBeenLastCalledWith('retrying');
+    await fake.clients[1].beforeConnect();
+    expect(actions.csrf).toHaveBeenLastCalledWith(true);
+    stop();
   });
-  it('handles failed CSRF/read/probe without replaying or keeping retrying authentication', async () => {
-    const { actions, client } = setup();
-    actions.probe.mockRejectedValue(new Error('offline'));
-    client.onWebSocketClose();
-    actions.refresh.mockRejectedValue(new Error('offline'));
+
+  it('caps opaque closures at four attempts even when STOMP connects without readiness', async () => {
+    vi.useFakeTimers();
+    const { actions, stop } = setup();
+    try {
+      for (let index = 0; index < 4; index++) {
+        fake.clients[index].onConnect();
+        fake.clients[index].onWebSocketClose();
+        await vi.advanceTimersByTimeAsync(5000);
+      }
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(fake.clients).toHaveLength(4);
+      expect(actions.probe).toHaveBeenCalledTimes(4);
+      expect(actions.onStatus).toHaveBeenLastCalledWith('unavailable');
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([401, 403])('stops after the HTTP probe confirms a %s refusal', async (status) => {
+    vi.useFakeTimers();
+    const { actions, client, stop } = setup();
+    try {
+      actions.probe.mockResolvedValue(status);
+      client.onWebSocketClose();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(fake.clients).toHaveLength(1);
+      expect(actions.onStatus).toHaveBeenLastCalledWith('unavailable');
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels a scheduled reconnect when the session ends', async () => {
+    vi.useFakeTimers();
+    const { client, controller } = setup();
+    try {
+      client.onWebSocketClose();
+      await vi.advanceTimersByTimeAsync(0);
+      controller.abort();
+      window.dispatchEvent(new Event('online'));
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(fake.clients).toHaveLength(1);
+    } finally {
+      controller.abort();
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores a late CSRF result and starts no more work after session abort', async () => {
+    const { actions, client, controller } = setup();
+    let finish!: (value: { headerName: string; token: string }) => void;
+    actions.csrf.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    const pending = client.beforeConnect();
+    controller.abort();
+    finish({ headerName: 'X-CSRF-TOKEN', token: 'stale' });
+    await pending;
     client.onConnect();
-    client.receive({ body: '{"version":1,"type":"stream.ready"}' });
-    await Promise.resolve();
-    actions.csrf.mockRejectedValue(new Error('csrf unavailable'));
-    await client.beforeConnect();
-    expect(actions.protocolFailure).toHaveBeenCalledOnce();
-    expect(client.deactivate).toHaveBeenCalled();
+    client.onWebSocketClose();
+    expect(client.connectHeaders).toEqual({});
+    expect(client.subscribe).not.toHaveBeenCalled();
+    expect(actions.probe).not.toHaveBeenCalled();
+  });
+
+  it('gives a fresh budget only after readiness, and an online event uses the pending retry', async () => {
+    vi.useFakeTimers();
+    const { actions, client, stop } = setup();
+    try {
+      client.onWebSocketClose();
+      await vi.advanceTimersByTimeAsync(0);
+      window.dispatchEvent(new Event('online'));
+      window.dispatchEvent(new Event('online'));
+      expect(fake.clients).toHaveLength(2);
+      const restored = fake.clients[1];
+      restored.onConnect();
+      restored.receive({ body: '{"version":1,"type":"stream.ready"}' });
+      expect(actions.onStatus).toHaveBeenLastCalledWith('ready');
+
+      for (let index = 1; index <= 4; index++) {
+        fake.clients[index].onWebSocketClose();
+        await vi.advanceTimersByTimeAsync(5000);
+      }
+      expect(fake.clients).toHaveLength(5);
+      expect(actions.onStatus).toHaveBeenLastCalledWith('unavailable');
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries when a connection never reaches broker readiness', async () => {
+    vi.useFakeTimers();
+    const { client, actions, stop } = setup();
+    try {
+      client.onConnect();
+      await vi.advanceTimersByTimeAsync(12000);
+      expect(fake.clients).toHaveLength(2);
+      expect(actions.refresh).not.toHaveBeenCalled();
+      expect(actions.probe).toHaveBeenCalledOnce();
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
   });
 });

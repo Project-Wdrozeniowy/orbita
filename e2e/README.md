@@ -206,3 +206,23 @@ session revocation. Transport fault injection supplies no mocked successful resp
 For local diagnosis, set `E2E_TEST_GREP=realtime:` before the normal managed `npm test`.
 Startup, synthetic data and teardown remain launcher-owned. Unset it for the complete local/CI gate;
 a filtered run never substitutes for the full gate. See [transport policy](../docs/guides/realtime-notifications.md).
+
+## Local notification origin acceptance
+
+Run the following from the repository root in PowerShell with ports `3000`, `3001` and the managed
+backend port (default `8180`) free. Docker, installed workspace dependencies and Playwright's Chromium
+are required. The launcher owns the isolated database and both browser runs. It checks the built
+Gateway first, then stops only that run's Gateway and starts Vite and the Gateway from source.
+
+```powershell
+$env:E2E_GATEWAY_PORT = '3000'
+$env:E2E_LOCAL_VITE = '1'
+$env:E2E_TEST_GREP = 'local origin:|stops opaque failures'
+npm run test:e2e -- --output-style=static
+```
+
+The built Gateway run checks `localhost`, `127.0.0.1` and an explicitly configured test hostname.
+The Vite run checks `localhost` and `127.0.0.1` on `3001`. Each browser context signs in separately,
+receives `stream.ready` and renders a real persisted reply. The attachment `local-origin-delivery.json`
+records the origin, mode, readiness and persisted notification ID. Clear the three variables to return
+to the standard gate.

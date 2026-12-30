@@ -66,7 +66,9 @@ POSTGRES_PASSWORD=your_password
 
 > [!IMPORTANT]
 > HTTP and notification transports use [server sessions](docs/guides/sessions.md).
-> Configure exact `WS_ALLOWED_ORIGINS` for deployment; no JWT signing key is required.
+> Set `APP_PUBLIC_ORIGIN` for an additional browser address or `WS_ALLOWED_ORIGINS` for a full
+> list of exact origins. The [notification guide](docs/guides/realtime-notifications.md#configuration-and-bounds)
+> documents defaults and precedence.
 
 ### 2. Install the workspace
 

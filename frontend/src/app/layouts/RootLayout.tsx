@@ -32,8 +32,9 @@ export default function RootLayout() {
       <StorageConsentProvider />
       <div className="storage-page-space">
         <AuthProvider>
-          <NotificationProvider />
-          <Outlet />
+          <NotificationProvider>
+            <Outlet />
+          </NotificationProvider>
         </AuthProvider>
       </div>
       <ThemeProvider />

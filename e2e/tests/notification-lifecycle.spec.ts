@@ -117,6 +117,13 @@ test('realtime: rejects invalid CONNECT CSRF and unauthorized destinations witho
   expect(
     (await request.get('/ws/info', { headers: { Origin: 'https://untrusted.example' } })).status()
   ).toBe(403);
+  expect(
+    (
+      await request.post('/ws/000/refused/xhr_streaming', {
+        headers: { Origin: 'https://untrusted.example' },
+      })
+    ).status()
+  ).toBe(403);
   expect((await request.get('/ws/info', { headers: { Cookie: 'SESSION=invalid' } })).status()).toBe(
     401
   );

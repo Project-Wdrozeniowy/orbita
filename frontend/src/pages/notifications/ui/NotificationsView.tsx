@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   useDeleteNotification,
@@ -7,6 +7,8 @@ import {
 } from '@/shared/api/notifications/useNotificationActions';
 import { useNotificationList } from '@/shared/api/notifications/useNotificationList';
 import { useUnreadNotificationCount } from '@/shared/api/notifications/useUnreadNotificationCount';
+import { useNotificationStream } from '@/shared/api/websocket/notificationStreamContext';
+import RefreshCwIcon from '@/shared/ui/RefreshCwIcon';
 import {
   NOTIFICATIONS_EMPTY_ALL,
   NOTIFICATIONS_EMPTY_UNREAD,
@@ -30,6 +32,16 @@ export default function NotificationsView() {
   const [searchParams] = useSearchParams();
   const unreadOnly = isUnreadFilter(searchParams.get(NOTIFICATION_FILTER_PARAM));
   const listRef = useRef<HTMLElement>(null);
+  const restoreRetryFocus = useRef(false);
+  const stream = useNotificationStream();
+  const retryingStream = stream.status === 'retrying';
+  const showStreamRetry = stream.status === 'unavailable' || retryingStream;
+
+  useLayoutEffect(() => {
+    if (stream.status !== 'ready' || !restoreRetryFocus.current) return;
+    restoreRetryFocus.current = false;
+    if (document.activeElement === document.body) listRef.current?.focus({ preventScroll: true });
+  }, [stream.status]);
 
   const list = useNotificationList(unreadOnly);
   const unread = useUnreadNotificationCount();
@@ -116,6 +128,36 @@ export default function NotificationsView() {
         </button>
       </div>
       <NotificationFilter unreadOnly={unreadOnly} />
+      <div
+        className={
+          showStreamRetry
+            ? 'flex items-center justify-between gap-3 rounded border border-line bg-surface px-3 py-1'
+            : 'sr-only'
+        }
+      >
+        <p role="status" className="text-sm text-fg-muted">
+          {retryingStream ? 'Reconnecting…' : showStreamRetry ? 'Live updates are unavailable' : ''}
+        </p>
+        {showStreamRetry && (
+          <button
+            type="button"
+            aria-label="Retry live updates"
+            title="Retry live updates"
+            aria-disabled={retryingStream}
+            onBlur={() => {
+              restoreRetryFocus.current = false;
+            }}
+            onClick={(event) => {
+              if (retryingStream) return;
+              restoreRetryFocus.current = document.activeElement === event.currentTarget;
+              stream.retry();
+            }}
+            className="grid size-9 shrink-0 place-items-center rounded text-fg hover:bg-raised aria-disabled:cursor-not-allowed aria-disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+          >
+            <RefreshCwIcon />
+          </button>
+        )}
+      </div>
       {/* A failed refresh or a failed "Load more" must show whatever the list holds: even an empty one. */}
       {(list.isRefetchError || list.isFetchNextPageError) && (
         <p role="alert" className="text-warning text-sm">
