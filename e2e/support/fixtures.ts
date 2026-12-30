@@ -35,9 +35,9 @@ export async function apiSignIn(
 }
 
 export function apiResponse(page: Page, route: string, method: string): Promise<Response> {
+  const expected = new URL(`/api${route}`, page.url()).href;
   return page.waitForResponse(
-    (response) =>
-      response.url() === `${gatewayURL}/api${route}` && response.request().method() === method
+    (response) => response.url() === expected && response.request().method() === method
   );
 }
 

@@ -26,7 +26,8 @@ services:
       POSTGRES_DB: orbita_e2e
       POSTGRES_USER: orbita_e2e
       POSTGRES_PASSWORD: ${E2E_DB_PASSWORD}
-      WS_ALLOWED_ORIGINS: http://127.0.0.1:${E2E_GATEWAY_PORT}
+      WS_ALLOWED_ORIGINS: ${E2E_WS_ALLOWED_ORIGINS:-}
+      APP_PUBLIC_ORIGIN: ${E2E_PUBLIC_ORIGIN:?Managed public origin required}
       COOKIE_SECURE: 'false'
       SWAGGER_ENABLED: 'false'
     ports:

@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { setTimeout as delay } from 'node:timers/promises';
 import { assertOwnedRuntime, includeInSnapshot, testPorts } from './environment.mjs';
 import { copyWorkspaceManifests } from '../../tools/workspace/snapshot.mjs';
+import { runNpm } from '../../tools/workspace/process.mjs';
 import { cleanupAbandonedRuns } from './cleanup.mjs';
 
 const e2e = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,6 +21,10 @@ const runtime = path.join(runtimeRoot, runId);
 const artifacts = path.join(e2e, 'artifacts', runId);
 const ports = testPorts(process.env);
 const probe = process.argv.includes('--probe-failure');
+const localVite = process.env.E2E_LOCAL_VITE === '1' && !probe;
+if (localVite && (ports.GATEWAY !== 3000 || ports.BACKEND === 3001)) {
+  throw new Error('Local Vite acceptance requires gateway port 3000 and frontend port 3001.');
+}
 if (process.argv.slice(2).some((arg) => arg !== '--probe-failure')) {
   throw new Error('Only --probe-failure is supported; use E2E_*_PORT to change test ports.');
 }
@@ -36,6 +41,13 @@ const env = {
   E2E_MANAGED_RUN: '1',
   E2E_BASE_URL: `http://127.0.0.1:${ports.GATEWAY}`,
   E2E_GATEWAY_URL: `http://127.0.0.1:${ports.GATEWAY}`,
+  E2E_MODE: 'gateway',
+  E2E_PUBLIC_ORIGIN: `http://orbita.localhost:${ports.GATEWAY}`,
+  // On the documented port, exercise the real Spring defaults plus one public origin.
+  E2E_WS_ALLOWED_ORIGINS:
+    ports.GATEWAY === 3000
+      ? ''
+      : `http://127.0.0.1:${ports.GATEWAY},http://localhost:${ports.GATEWAY},http://orbita.localhost:${ports.GATEWAY}`,
   E2E_ARTIFACTS: artifacts,
   E2E_FAILURE_PROBE: probe ? '1' : '0',
 };
@@ -137,6 +149,53 @@ async function waitFor(url, accept = 'application/json', timeout = 240_000) {
   throw new Error(`Readiness timeout: ${url}`);
 }
 
+async function verifyVite() {
+  await command('docker', [...composeArgs, 'stop', 'gateway'], 'built-gateway-stop');
+  await ensureFree(3000);
+  const controller = new AbortController();
+  const services = [
+    runNpm(['run', 'dev', '--workspace', 'gateway'], {
+      label: 'Start source Gateway for local Vite acceptance',
+      signal: controller.signal,
+      env: {
+        ...env,
+        DOTENV_CONFIG_PATH: emptyEnv,
+        PORT: '3000',
+        SERVE_SPA: 'false',
+        BACKEND_URL: `http://127.0.0.1:${ports.BACKEND}`,
+        NODE_ENV: 'development',
+      },
+    }),
+    runNpm(['run', 'dev', '--workspace', 'frontend'], {
+      label: 'Start Vite for local acceptance',
+      signal: controller.signal,
+      env: { ...env, APP_PUBLIC_ORIGIN: '' },
+    }),
+  ];
+  try {
+    await Promise.race([
+      waitFor('http://127.0.0.1:3001/api/forum/categories', 'application/json', 30000),
+      Promise.race(services).then(() => {
+        throw new Error('A source service exited during startup.');
+      }),
+    ]);
+    await command(
+      process.execPath,
+      [require.resolve('@playwright/test/cli'), 'test'],
+      'vite-tests',
+      e2e,
+      {
+        E2E_MODE: 'vite',
+        E2E_TEST_GREP: 'local origin:',
+        E2E_ARTIFACTS: path.join(artifacts, 'vite'),
+      }
+    );
+  } finally {
+    controller.abort();
+    await Promise.allSettled(services);
+  }
+}
+
 let exitCode = 0;
 try {
   const recovered = await cleanupAbandonedRuns();
@@ -144,6 +203,7 @@ try {
   for (const item of recovered.skipped)
     console.log(`[E2E] Left ${item.project} untouched: ${item.reason}`);
   for (const port of Object.values(ports)) await ensureFree(port);
+  if (localVite) await ensureFree(3001);
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], {
     cwd: repository,
     encoding: 'utf8',
@@ -158,6 +218,7 @@ try {
         sha,
         node: process.version,
         ports,
+        localVite,
         probe,
         baseURL: env.E2E_BASE_URL,
         gatewayURL: env.E2E_GATEWAY_URL,
@@ -186,6 +247,7 @@ try {
     [require.resolve('@playwright/test/cli'), 'test'],
     'browser-tests'
   );
+  if (localVite) await verifyVite();
 } catch (error) {
   console.error(`[E2E] ${error.message}`);
   exitCode = interrupted ? 130 : 1;
