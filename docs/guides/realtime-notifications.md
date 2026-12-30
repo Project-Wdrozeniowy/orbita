@@ -40,16 +40,34 @@ recheck validity; a 15-second scheduled sweep closes idle/expired/revoked connec
 Already-in-flight network bytes cannot be recalled. Deletion/deactivation/ban, auth-version changes and
 session removal invalidate further delivery. A database validation failure fails closed.
 
-Each authenticated tab owns one connection. Session generations abort old callbacks/reconnect immediately
-on logout/account replacement. Reconnect backs off with jitter. A read-only `/ws/info` probe after a transport
-close lets the existing unauthorized handler recognize expiry without a keep-alive REST profile loop.
-Protocol refusal stops the stream and offers the existing explicit session recovery action.
+Each authenticated tab owns one connection. Session generations abort old callbacks and reconnect work
+on logout or account replacement. Each connection cycle allows the initial attempt and three automatic
+retries, with approximately 1, 2 and 4 seconds of backoff plus jitter. SockJS may try multiple transports
+inside an attempt. The budget resets on `stream.ready`, an explicit retry, or a new authenticated session.
+A read-only `/ws/info` probe after a transport close lets the existing unauthorized handler recognize
+expiry without a keep-alive REST profile loop. Its success cannot establish that an Upgrade was allowed.
+
+A confirmed protocol or access refusal stops automatic reconnecting. When the transport stays unavailable
+and the HTTP session is still valid, the notification center continues reading and managing records over
+REST. Its **Retry live updates** button starts a new connection cycle. Once the stream is ready, the client
+reconciles from REST and removes the notice. Ordinary focus and navigation do not restart a stopped cycle.
 
 ## Configuration and bounds
 
-`WS_ALLOWED_ORIGINS` is a comma-separated list of exact browser origins, including the external gateway
-origin. Local defaults are `http://localhost:3001,http://localhost:3000`; managed E2E supplies its exact
-`http://127.0.0.1:<port>` origin. No wildcard or credential-bearing URL is accepted.
+Local defaults include `http://localhost:3001`, `http://127.0.0.1:3001` (Vite) and the same two hosts
+on port `3000` (built Gateway). Use a separate login on each hostname since SESSION is host-only.
+The IPv4 loopback binding is used for Vite by default.
+
+Use `APP_PUBLIC_ORIGIN` for one additional external browser origin. For example, `APP_PUBLIC_ORIGIN=http://orbita.test:3001`
+allows that origin and makes root `npm run dev` bind Vite to the configured host on `3001`.
+The hostname must resolve to an address the host can bind to. For the built SPA, select its externally
+served origin and configure the Gateway/ingress to serve that address. Under HTTPS, set the secure
+cookie configuration appropriate to the deployment.
+
+`WS_ALLOWED_ORIGINS` takes precedence when nonblank. It is the full comma-separated list of exact
+browser origins, including all desired local and external entries. An existing `.env` value will still
+override the defaults after upgrading. Clear it to use the local defaults and `APP_PUBLIC_ORIGIN`.
+Origins cannot contain credentials, paths beyond an optional trailing slash, queries, fragments or wildcard hosts.
 
 Spring bounds frames to 16 KiB, outbound buffers to 64 KiB, send/first-frame deadlines to 10 seconds and
 SockJS cache to 32 messages. Gateway bounds HTTP bodies with its existing body budget and bounds Upgrade
@@ -99,4 +117,5 @@ does not implement or certify live post/comment/vote broadcasts.
 Use the normal service gates and managed `npm test --workspace e2e`. For local diagnosis only,
 `E2E_TEST_GREP=realtime:` selects feature scenarios while retaining launcher-owned startup/cleanup.
 An unset filter (normal local/CI invocation) runs the full suite. A filtered run is not the full E2E gate.
-Execution results and remaining limitations belong in the PWDRZ-104 execution record.
+The [local origin acceptance](../../e2e/README.md#local-notification-origin-acceptance) also exercises
+source Vite and Gateway alongside the built Gateway on the documented local ports.

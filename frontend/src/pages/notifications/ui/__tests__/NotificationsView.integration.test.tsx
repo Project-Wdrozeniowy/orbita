@@ -6,6 +6,8 @@ import MockAdapter from 'axios-mock-adapter';
 import { vi } from 'vitest';
 import NotificationsView from '../NotificationsView';
 import { apiClient } from '@/shared/api/client/api';
+import { NotificationStreamContext } from '@/shared/api/websocket/notificationStreamContext';
+import type { NotificationStreamStatus } from '@/shared/api/websocket/notificationStream';
 import { toast } from '@/shared/lib/toast';
 import { useStore } from '@/store';
 import { fakeNotificationServer, makeNotification } from '@/test/fakeNotificationServer';
@@ -54,6 +56,36 @@ beforeEach(() => {
 });
 
 afterEach(() => mock.restore());
+
+it('keeps REST actions visible and restores focus after a keyboard retry', async () => {
+  fakeNotificationServer(mock, [makeNotification({ id: 1, message: 'A stored notification' })]);
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const retry = vi.fn();
+  const view = (status: NotificationStreamStatus) => (
+    <QueryClientProvider client={cache}>
+      <NotificationStreamContext.Provider value={{ status, retry }}>
+        <NotificationsView />
+      </NotificationStreamContext.Provider>
+    </QueryClientProvider>
+  );
+  const rendered = render(view('unavailable'));
+  expect(screen.getByText('Live updates are unavailable')).toBeVisible();
+  expect(await screen.findByText('A stored notification')).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Mark as read$/ })).toBeEnabled();
+  const button = screen.getByRole('button', { name: 'Retry live updates' });
+  button.focus();
+  const user = userEvent.setup();
+  await user.keyboard('{Enter}');
+  expect(retry).toHaveBeenCalledOnce();
+  rendered.rerender(view('retrying'));
+  expect(button).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(retry).toHaveBeenCalledOnce();
+  expect(screen.getByText('Reconnecting…')).toBeVisible();
+  rendered.rerender(view('ready'));
+  expect(button).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Notifications' })).toHaveFocus();
+});
 
 describe('loading and showing the notifications', () => {
   it('shows an accessible loading state first', async () => {

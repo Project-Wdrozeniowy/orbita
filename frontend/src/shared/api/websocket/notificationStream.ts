@@ -1,21 +1,38 @@
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { z } from 'zod';
+import { apiErrorStatus } from '@/shared/api/client/apiError';
+
+export type NotificationStreamStatus = 'connecting' | 'ready' | 'unavailable' | 'retrying';
+
+const RETRY_DELAYS = [1000, 2000, 4000];
+const READINESS_TIMEOUT = 10000;
 
 export interface StreamActions {
   refresh: () => Promise<unknown>;
-  csrf: () => Promise<{ headerName: string; token: string }>;
-  probe: () => Promise<unknown>;
-  protocolFailure: () => void;
+  csrf: (renew: boolean) => Promise<{ headerName: string; token: string }>;
+  probe: (signal: AbortSignal) => Promise<number | undefined>;
+  onStatus: (status: NotificationStreamStatus) => void;
   signal: AbortSignal;
 }
 
-export function startNotificationStream(actions: StreamActions): () => void {
+export function startNotificationStream(actions: StreamActions) {
   let stopped = false;
   let dirty = false;
   let reading = false;
   let failures = 0;
+  let status: NotificationStreamStatus = 'connecting';
+  let current: Client | undefined;
+  let probe: AbortController | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  let pendingRetry: ReturnType<typeof setTimeout> | undefined;
   const active = () => !stopped && !actions.signal.aborted;
+
+  function setStatus(next: NotificationStreamStatus) {
+    status = next;
+    actions.onStatus(next);
+  }
+
   async function refresh() {
     dirty = true;
     if (reading) return;
@@ -23,74 +40,129 @@ export function startNotificationStream(actions: StreamActions): () => void {
     try {
       while (dirty && active()) {
         dirty = false;
-        await actions.refresh();
+        // The existing notification query owns its accessible retry/error state.
+        await actions.refresh().catch(() => {});
       }
-    } catch {
-      // The existing notification query owns its accessible retry/error state.
     } finally {
       reading = false;
     }
   }
-  const client = new Client({
-    webSocketFactory: () =>
-      new SockJS('/ws', undefined, {
-        transports: ['websocket', 'xhr-streaming', 'xhr-polling'],
-      }),
-    reconnectDelay: 1000,
-    connectionTimeout: 10000,
-    heartbeatIncoming: 10000,
-    heartbeatOutgoing: 10000,
-    // Never print STOMP headers or private frame bodies.
-    debug: () => {},
-    logRawCommunication: false,
-  });
-  client.beforeConnect = async () => {
-    try {
-      const csrf = await actions.csrf();
-      if (active()) client.connectHeaders = { [csrf.headerName]: csrf.token };
-      else stop();
-    } catch {
-      if (active()) {
-        stop();
-        actions.protocolFailure();
-      }
+
+  function closeClient() {
+    clearTimeout(deadline);
+    const client = current;
+    current = undefined;
+    void client?.deactivate({ force: true });
+  }
+
+  async function failed(client: Client, terminal = false) {
+    if (!active() || client !== current) return;
+    closeClient();
+    if (terminal) setStatus('unavailable');
+    else if (status === 'ready') setStatus('connecting');
+
+    // This probe checks the session without extending idle time. A successful GET cannot prove
+    // that the Upgrade or any other SockJS transport was accepted.
+    const check = new AbortController();
+    probe = check;
+    const responseStatus = await actions.probe(check.signal).catch(() => undefined);
+    if (!active() || check.signal.aborted) return;
+    probe = undefined;
+    if (terminal) return;
+    const delay = RETRY_DELAYS[failures++];
+    if (responseStatus === 401 || responseStatus === 403 || delay === undefined) {
+      setStatus('unavailable');
+      return;
     }
-  };
-  client.onConnect = () => {
+    pendingRetry = setTimeout(runRetry, delay * (0.8 + Math.random() * 0.4));
+  }
+
+  function runRetry() {
+    clearTimeout(pendingRetry);
+    pendingRetry = undefined;
+    connect(false);
+  }
+
+  function online() {
+    if (active() && pendingRetry !== undefined) runRetry();
+  }
+
+  function connect(renew: boolean) {
     if (!active()) return;
-    failures = 0;
-    client.subscribe('/user/queue/notifications', (message) => {
-      if (!active()) return;
-      try {
-        if (streamMessage.safeParse(JSON.parse(message.body)).success) void refresh();
-      } catch {
-        /* Invalid/unknown frames cannot enter the cache. */
-      }
+    const client = new Client({
+      webSocketFactory: () =>
+        new SockJS('/ws', undefined, {
+          transports: ['websocket', 'xhr-streaming', 'xhr-polling'],
+        }),
+      reconnectDelay: 0,
+      connectionTimeout: READINESS_TIMEOUT,
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
+      // Never print STOMP headers or private frame bodies.
+      debug: () => {},
+      logRawCommunication: false,
     });
-  };
-  client.onWebSocketClose = () => {
-    if (!active()) return;
-    client.reconnectDelay =
-      Math.min(30000, 1000 * 2 ** Math.min(failures++, 5)) * (0.8 + Math.random() * 0.4);
-    // /ws/info checks authentication without touching idle, including after a failed Upgrade.
-    void actions.probe().catch(() => {});
-  };
-  client.onStompError = () => {
-    if (active()) {
-      stop();
-      actions.protocolFailure();
-    }
-  };
+    current = client;
+    deadline = setTimeout(() => void failed(client), 2 * READINESS_TIMEOUT);
+    const currentAttempt = () => active() && current === client;
+    client.beforeConnect = async () => {
+      try {
+        const csrf = await actions.csrf(renew);
+        if (currentAttempt()) client.connectHeaders = { [csrf.headerName]: csrf.token };
+      } catch (error) {
+        void failed(client, apiErrorStatus(error) === 403);
+      }
+    };
+    client.onConnect = () => {
+      if (!currentAttempt()) return;
+      clearTimeout(deadline);
+      deadline = setTimeout(() => void failed(client), READINESS_TIMEOUT);
+      client.subscribe('/user/queue/notifications', (message) => {
+        if (!currentAttempt()) return;
+        try {
+          const parsed = streamMessage.safeParse(JSON.parse(message.body));
+          if (!parsed.success) return;
+          if (parsed.data.type === 'stream.ready' && status !== 'ready') {
+            clearTimeout(deadline);
+            failures = 0;
+            setStatus('ready');
+          }
+          void refresh();
+        } catch {
+          /* Invalid/unknown frames cannot enter the cache. */
+        }
+      });
+    };
+    client.onWebSocketClose = () => void failed(client);
+    client.onStompError = () => void failed(client, true);
+    client.activate();
+  }
+
+  function retry() {
+    if (!active() || status !== 'unavailable') return;
+    probe?.abort();
+    probe = undefined;
+    failures = 0;
+    setStatus('retrying');
+    connect(true);
+  }
+
   function stop() {
     if (stopped) return;
     stopped = true;
     dirty = false;
+    clearTimeout(pendingRetry);
+    probe?.abort();
+    window.removeEventListener('online', online);
     actions.signal.removeEventListener('abort', stop);
-    void client.deactivate({ force: true });
+    closeClient();
   }
-  actions.signal.addEventListener('abort', stop, { once: true });
-  if (active()) client.activate();
-  return stop;
+  if (active()) {
+    actions.signal.addEventListener('abort', stop, { once: true });
+    window.addEventListener('online', online);
+    connect(false);
+  }
+  return { stop, retry };
 }
 // Separate non-REST wire contract owned by backend NotificationCreatedEvent, with shared contract fixtures.
 const streamMessage = z.discriminatedUnion('type', [
