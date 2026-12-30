@@ -18,8 +18,10 @@ export interface AuthSlice {
   /** Derived from `sessionStatus` by the actions below: only `authenticated` is true. */
   isAuthenticated: boolean;
   /**
-   * False until the first session check has ended, then true for good (also during later checks).
-   * Guards and "sign in" prompts wait for it: before it, a guest and a signed-in user look the same.
+   * False until the first session check has ended, and false again while a later check or change
+   * (`checking`: sign-in, sign-out, another tab's change) is running. Guards, "sign in" prompts and
+   * the queries whose answer depends on who asks wait for it: before it, a guest and a signed-in
+   * user look the same, and the server still holds the previous identity.
    */
   isInitialized: boolean;
   sessionStatus: SessionStatus;

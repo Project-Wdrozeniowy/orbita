@@ -32,7 +32,14 @@ interface PostArticleProps {
  */
 export default function PostArticle({ post, analytics }: PostArticleProps) {
   useEffect(() => {
-    document.title = pageTitle(post.title);
+    const own = pageTitle(post.title);
+    const previous = document.title;
+    document.title = own;
+    return () => {
+      // The post is gone from the page without a change of route (the viewer lost access): the tab
+      // must not keep naming it. A route change has already set its own title, which stays.
+      if (document.title === own) document.title = previous;
+    };
   }, [post.title]);
   const titleId = useId();
   const name = authorName(post.author);

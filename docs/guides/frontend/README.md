@@ -610,6 +610,33 @@ everywhere. The Zustand `authSlice` keeps only the session lifecycle (`sessionSt
 `@/test/session` (`signInUser(client, user)`), which marks the session and seeds that client's
 cache. Details and the account-isolation rules are in [sessions.md](../sessions.md).
 
+### An open private post when the viewer's session ends (PWDRZ-245)
+
+A draft or a withdrawn post is readable by its author only (the API answers 404 to a guest and to another
+member). While the page is open and the session ends or changes (sign-out, expiry, another tab's sign-out,
+another member taking over the browser), it must stop showing the title, body, author and tab title without
+a reload, and a late answer of the old session must not bring them back.
+
+- **Cause:** `begin()` (`shared/auth/session.ts`) marks the user as signed out at once (`sessionStatus:
+'checking'`), and `QueryProvider` clears the cache. The page then asked for the post again as a "guest",
+  but the server cookie was still the author's until the change had ended, so the API answered 200 with the
+  draft, it was cached, and nothing asked again after the sign-out completed.
+- **Rule:** a query whose answer depends on who is asking must not be asked while the session is being read
+  or changed. `usePost` is enabled only when `isInitialized` is true (it is false while the session is `checking`) and the
+  last check did not fail (`error`: the identity is unknown, the cookie may still be the author's); the page falls back to its
+  loading state when the cache is cleared and asks again, as whoever is there, once the session is settled.
+  A request that was already on its way belongs to the removed cache entry and never reaches the page.
+- **Accepted:** while the session settles, a signed-in reader's open post shows its loading state and is read
+  again (the cache is cleared on every identity change, `QueryProvider`); a failed check keeps that state until
+  "Retry session check".
+- **Tab title:** `PostArticle` gives the route's title back when the post leaves the page, unless a route
+  change has already set another one.
+- **Checks:** `app/providers/__tests__/privatePostSession.integration.test.tsx` (real `QueryProvider`,
+  `AuthProvider` and session functions: sign-out, another tab's sign-out, a 401 expiry, a focus check, another
+  member, a held answer of the previous session, the public post, the author signing in again),
+  `PostArticleTitle.test.tsx`, and on the real stack `e2e/tests/private-post-signout.spec.ts` (draft, newly
+  withdrawn post and restore, public post, another tab and account takeover, a held late answer).
+
 ## Theming
 
 The app has a light theme (the default) and a dark theme, as in the Figma design. Components
