@@ -83,6 +83,17 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import('@/pages/privacy')).PrivacyPage }),
           },
           {
+            // Public: the two documents the registration agreement names (PWDRZ-248).
+            path: 'terms',
+            handle: { wide: true, title: 'Terms of Service' } satisfies RouteHandle,
+            lazy: async () => ({ Component: (await import('@/pages/legal')).TermsPage }),
+          },
+          {
+            path: 'privacy-policy',
+            handle: { wide: true, title: 'Privacy Policy' } satisfies RouteHandle,
+            lazy: async () => ({ Component: (await import('@/pages/legal')).PrivacyPolicyPage }),
+          },
+          {
             // Public: the figures come from the public analytics endpoints; only the user's own
             // totals need a session, and the page shows them only when there is one.
             path: 'dashboard',

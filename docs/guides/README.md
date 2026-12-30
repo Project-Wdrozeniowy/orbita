@@ -25,6 +25,7 @@ that all existing code already follows them._
 | Installing dependencies, Nx tasks, caches or CI                                 | [Monorepo workflows](monorepo.md)                                                                                                                                       |
 | Updating backend contracts or frontend generated API code                       | [API bindings workflow](api-bindings.md)                                                                                                                                |
 | Integrating My data and privacy                                                 | [Data-processing overview and own-data sources](data-processing.md)                                                                                                     |
+| Changing the Terms of Service or the Privacy Policy                             | [Terms of Service and Privacy Policy](legal-documents.md)                                                                                                               |
 
 The [codebase maps](../codebase/) are dated technical snapshots for agents and
 investigation, **not the primary source of developer rules**. The [agent entry

@@ -1101,6 +1101,23 @@ author never starts, stops or changes a watch. Design: the Figma page "Author fo
   the own page, a failing gateway with Retry on both screens; and 1280/390/320 px in both themes with every
   word at 4.5:1 or more and a visible focus ring.
 
+## Registration agreement and its documents (PWDRZ-248)
+
+The registration checkbox says "I agree to the Terms of Service and Privacy Policy", and each name is a link
+to the document (`/terms`, `/privacy-policy`, `pages/legal`), opened in a new tab so nothing typed is lost,
+with a line under the checkbox that says so. The data page "How Orbita uses your data" keeps its own label
+and its own link: it explains the system, and is not one of the two documents. The validation message
+names both documents. Both pages are also linked from the main footer and from the sign-in and registration
+footer (`shared/ui/LegalLinks.tsx`).
+
+The texts are drafts until the project owner approves them, and say so (`pages/legal/config/legal.const.ts`).
+What the owner must settle, where each statement comes from and how to approve are in
+[legal-documents.md](../legal-documents.md). The links in the form are the darker blue (light theme) and the
+lighter blue (dark theme) of the other tinted surfaces, because the accent is 4.07:1 on the checkbox's grey in
+the dark theme, and carry the `outline-accent` focus ring (`outline-blue-500` is 2.75:1 on the dark page).
+Checks: the form and page unit tests, and `e2e/tests/registration-agreement.spec.ts` (mouse and keyboard, the
+form keeps its values, both themes at 1280/390/320 with every word at 4.5:1 or more and the rings at 3:1).
+
 ## Public author profile (PWDRZ-189)
 
 `/users/:username` is the public page of an author, open to everyone, a guest included. It reads

@@ -23,8 +23,12 @@ it('rejects a password confirmation mismatch at the confirmation field', () => {
   }
 });
 
-it('requires the local terms acknowledgement before submission', () => {
-  expect(registerSchema.safeParse({ ...valid, terms: false }).success).toBe(false);
+it('requires the local terms acknowledgement before submission, and names both documents', () => {
+  const result = registerSchema.safeParse({ ...valid, terms: false });
+  expect(result.success).toBe(false);
+  expect(result.error?.issues[0].message).toBe(
+    'You must agree to the Terms of Service and Privacy Policy'
+  );
 });
 
 it('rejects an invalid email before submission', () => {
