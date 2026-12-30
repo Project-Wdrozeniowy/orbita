@@ -63,7 +63,13 @@ await lifecycle(async (signal) => {
     {
       label: 'Run frontend and gateway with hot reload',
       signal,
-      env: { ...process.env, NX_TUI: 'false', NX_DAEMON: 'false', SERVE_SPA: 'false' },
+      env: {
+        ...process.env,
+        APP_PUBLIC_ORIGIN: root.APP_PUBLIC_ORIGIN ?? '',
+        NX_TUI: 'false',
+        NX_DAEMON: 'false',
+        SERVE_SPA: 'false',
+      },
     }
   );
 });
