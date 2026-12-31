@@ -27,7 +27,7 @@ Two other pages go with it:
 
 **Tag suggestions.** If you ask for tag suggestions while writing a post, Orbita processes the title and text of that post to suggest tags. When an outside provider is configured for this, the provider also receives the title, the first part of the text and the candidate tags. Nothing is sent unless you ask for suggestions. **[Owner to confirm: the provider used on the public deployment, its location and its retention.]**
 
-**GIF search.** If the GIF button is available, the words you type to search are sent through Orbita's server to GIPHY. GIPHY does not see your address, cookies or the page you are on. When a post that contains a GIF is shown, your browser loads that GIF from GIPHY's servers, so GIPHY can see your address then.
+**GIFs.** If the GIF button is available, your browser sends the words you type to search straight to GIPHY (api.giphy.com), so GIPHY receives them together with your network address and your browser's technical details. Orbita sends no cookie and no account identifier with them. A post or comment that contains a GIF keeps only the GIF's identifier (the address of its page on giphy.com) and the description its author wrote, never a copy of the file. When that text is shown, your browser asks GIPHY for the GIF by its identifier and loads it from GIPHY's servers, so GIPHY sees your address then too. What GIPHY does with it is governed by GIPHY's own privacy policy.
 
 **Technical operation.** To deliver the site and protect it, Orbita's gateway uses your network address for rate limiting and forwarding, and writes logs with the request method, path, status, size and timing.
 

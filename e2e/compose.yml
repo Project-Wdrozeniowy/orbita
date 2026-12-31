@@ -53,6 +53,9 @@ services:
       RATE_LIMIT_MAX: 10000
       LOGIN_RATE_LIMIT_MAX: 10000
       CSRF_RATE_LIMIT_MAX: 10000
+      # The GIF picker is on in the stack (PWDRZ-232). With no real key the specs answer GIPHY's
+      # requests themselves; with one (GIPHY_API_KEY in the environment) the live journey runs.
+      GIPHY_API_KEY: ${E2E_GIPHY_API_KEY:-e2e-stub-key}
     ports:
       - '127.0.0.1:${E2E_GATEWAY_PORT:?Managed port required}:3000'
     depends_on:

@@ -28,5 +28,16 @@ export const gifResultOptionLabel = (title: string) => (title ? `GIF: ${title}` 
 /** How many results one search asks for, and how long typing waits before it asks. */
 export const GIF_RESULT_LIMIT = 18;
 export const GIF_SEARCH_DELAY_MS = 350;
-/** A search result is kept this long, so going back and forth does not ask the provider again. */
-export const GIF_STALE_MS = 5 * 60 * 1000;
+
+/** A GIF in a published text (Figma "GIF picker": Published post, Published comment). */
+export const GIF_LOADING_LABEL = 'Loading GIF';
+export const GIF_GONE_TEXT = 'GIF unavailable';
+/** The name of the card's button: its word first (WCAG 2.5.3), then what it moves. */
+export const gifToggleName = (label: string, description: string) =>
+  `${label} ${description || GIF_FALLBACK_ALT}`;
+/** The words of a link to the GIF's page on giphy.com, where it cannot be shown. */
+export const gifLinkText = (description: string) =>
+  description ? `GIF: ${description}` : GIF_FALLBACK_ALT;
+/** A GIF in a text that cannot be shown, and why (Figma: the text still reads). */
+export const GIF_READ_UNAVAILABLE_TEXT = 'GIFs are unavailable right now';
+export const GIF_READ_FAILED_TEXT = 'Could not load this GIF';

@@ -54,9 +54,9 @@ with it (the unit tests keep the numbers in step with the code constants).
 | Session ends after 60 minutes idle or 12 hours; the anonymous session 15 minutes; cookie `SESSION` HttpOnly, SameSite=Strict | [sessions.md](sessions.md)                                                             |
 | 14 days to cancel a deletion, then erasure at the next hourly run; what is cleared and what stays                            | [account-deletion.md](account-deletion.md) ("What happens to the data")                |
 | Storage choice lasts 180 days; theme and up to five recent searches                                                          | `shared/lib/storageConsent.ts` (`CONSENT_LIFETIME_MS`), `shared/lib/recentSearches.ts` |
-| GIF search goes through the gateway to GIPHY; the browser loads GIFs from GIPHY                                              | [frontend guide, GIF picker](frontend/README.md#gif-picker-pwdrz-232)                  |
+| The browser asks GIPHY directly for GIF search and for the GIFs of a text; a text keeps only the GIF's id                    | [frontend guide, GIF picker](frontend/README.md#gif-picker-pwdrz-232-reworked)         |
 | The support address                                                                                                          | the footer of every page (`shared/ui/SupportContact.tsx`)                              |
-| Login attempts and GIF searches are rate limited                                                                             | [gateway README](../../gateway/README.md)                                              |
+| Sign-in attempts are rate limited                                                                                            | [gateway README](../../gateway/README.md)                                              |
 | Owner-only drafts, moderator and administrator roles, hidden comments                                                        | the API (`openapi.json`: `Role`, post and comment statuses)                            |
 
 ## Code

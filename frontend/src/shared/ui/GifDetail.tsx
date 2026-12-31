@@ -16,7 +16,8 @@ interface GifDetailProps {
   result: GifResult;
   onBack: () => void;
   onCancel: () => void;
-  onInsert: (description: string, url: string) => void;
+  /** The description, and the id of the GIF: all that a text keeps of it. */
+  onInsert: (description: string, id: string) => void;
 }
 
 const BUTTON =
@@ -79,7 +80,7 @@ export default function GifDetail({ result, onBack, onCancel, onInsert }: GifDet
           <button
             type="button"
             onClick={() =>
-              onInsert(description.trim() || result.title || GIF_FALLBACK_ALT, result.url)
+              onInsert(description.trim() || result.title || GIF_FALLBACK_ALT, result.id)
             }
             className="rounded bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
           >

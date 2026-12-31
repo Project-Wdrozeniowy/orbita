@@ -243,38 +243,60 @@ open the same page and the same persisted body. The author sees their own draft,
 - **New dependencies:** `react-markdown` and `remark-gfm` (and their unified/remark packages), only
   in the lazy post-page chunk.
 
-## GIF picker (PWDRZ-232)
+## GIF picker (PWDRZ-232, reworked)
 
-A **GIF** button at the end of the Markdown toolbar opens a panel under it (search, a grid of stills,
-a larger preview with a description for the alt text, Insert and Cancel; "Powered by GIPHY" in its
-footer, as decided; nothing is added beside a published GIF). The GIF is written into the text as
-`![description](https://media….giphy.com/…)`: Orbita stores only that reference and the description,
-never the file, and the existing image renderer (PWDRZ-231) shows it after saving. Only `https`
-addresses on GIPHY's media hosts are ever written (checked in the gateway and again in the page).
+A **GIF** button at the end of the Markdown toolbar opens a panel under it (search, a grid of stills, a larger
+preview with a description for the alt text, Insert and Cancel; "Powered by GIPHY" in its footer, as in the
+design). The provider is GIPHY, and its developer documentation sets the architecture:
 
-- **Through the gateway (decision of PWDRZ-232).** The browser never talks to GIPHY: it asks
-  `GET /api/gifs/search?q=` and `GET /api/gifs/config` of our gateway (`gateway/src/routes/gifs.ts`),
-  which asks GIPHY with its own key. So no key is in the page, and GIPHY sees the gateway, not the
-  reader's address, cookies or referrer; only the typed words leave. The search asks for the family
-  rating `g` and answers 404 while no key is set, 503 when GIPHY refuses the key or quota (the picker
-  says it is unavailable, without Retry), 502 for any other failure (with Retry).
-- **Switched on by the gateway.** `GIPHY_API_KEY` in the gateway environment (see
-  `gateway/.env.example`; the project is educational, so a development key). Without it `config` says
-  `enabled: false` and the toolbar has no GIF button, exactly as before. The page asks once, when
-  the first editor shows its toolbar. The search has its own rate limit (`GIF_RATE_LIMIT_MAX`, 30 a
-  minute per address) because it spends the provider's quota; it needs no session, as the gateway
-  does not know one.
-- **Keyboard and focus.** The button is the last stop of the toolbar. Opening puts the focus in the
-  search box; the results are one list box (arrows move, Home and End go to the ends of the row,
-  Enter or Space chooses). Escape closes only the panel. Cancel and Escape return to the GIF button;
-  Insert returns to the text, after the inserted GIF, and never replaces selected text. A failed or
-  refused provider is said in the panel and never touches the draft.
-- **Motion.** The grid shows stills. The chosen GIF moves unless the person asked for less motion,
-  and has a Pause or Play button either way. A GIF in a published post or comment is not paused
-  yet (the renderer has no such control): a follow-up.
-- **Still open:** the adapter is not verified against the live GIPHY API or its terms; a privacy
-  notice (the typed words reach GIPHY through the gateway, and a reader's browser loads the GIF
-  from GIPHY's servers) is not written on the data page.
+- **The page asks GIPHY, not the gateway.** The docs say "Do not proxy requests to GIPHY, either API calls or
+  media URL loads" and that Search and Trending "must be made from the client side". The browser calls
+  `https://api.giphy.com/v1/gifs/{search,trending}` with `credentials: 'omit'` and no referrer, asking only for the
+  typed words (at most 50 characters), a family rating (`g`) and 18 results. No identifier of the reader is sent
+  (no `customer_id`, no pingbacks to the Action Register endpoint: that is a privacy decision to revisit with the
+  owner). The gateway does one thing: `GET /api/gifs/config` answers `{ enabled, apiKey }`, so a deployment turns
+  the picker on with `GIPHY_API_KEY` and no rebuild. A GIPHY key is meant for the client; the gateway's content
+  security policy allows `connect-src 'self' https://api.giphy.com` and nothing else new.
+- **A text keeps the GIF's id, never the media.** The docs say "Do not cache API responses or media URLs or cache or
+  store copies of GIPHY's media assets" and "Do not strip or modify URLs returned by the API". Inserting writes
+  `![description](https://giphy.com/gifs/<id>)`: the address of the GIF's page, a reference that costs nothing to
+  keep. When a text is shown (a post, a comment, the editor's preview), `GiphyGif` looks the GIF up again by id
+  (`GET /v1/gifs?ids=…`, the ids of one moment in one request, in batches of 50) and shows the addresses exactly as
+  GIPHY gave them. Nothing is kept after: the picker's results live only while it is open (`gcTime: 0`), and a
+  lookup lives only while the GIF is on screen. A GIF written the old way (a media address) still shows as the
+  picture it names. Elsewhere (another client, an export) the reference is a working link.
+- **The card (Figma "GIF picker": Published post, Published comment, Preview tab, Reduced motion).** The picture,
+  its description and a **Pause / Play** button (`min-h-11`), 256px wide. It moves unless the system asks for less
+  motion, when it starts on the still picture; either way it can be paused and played (the still address comes
+  from the same lookup). The image is the existing `MarkdownImage` (no referrer, a visible fallback if it cannot
+  load).
+- **When it cannot be shown** (the picker is off, GIPHY refuses or is down, or the GIF is gone) the text still
+  reads: "GIF unavailable" and a link to the GIF's page. A refusal (401, 403, 429: a beta key allows 100 calls an
+  hour for the whole key) says "GIFs are unavailable right now. You can keep editing your draft." in the picker,
+  with no Retry; any other failure offers Retry. The draft and the editor are never touched.
+- **Keyboard and focus.** The button is the last stop of the toolbar. Opening puts the focus in the search box;
+  the results are one list box (arrows move, Home and End go to the ends of the row, Enter or Space chooses).
+  Escape closes only the panel. Cancel and Escape return to the GIF button; Insert returns to the text, after the
+  inserted GIF, and never replaces selected text.
+
+**Configuration (local development and Docker Compose).** Create a key for the Web at developers.giphy.com, then
+set `GIPHY_API_KEY`: in the root `.env` for Docker Compose (the gateway service passes it on), and in
+`gateway/.env` for `npm run dev`. Restart the gateway; `GET /api/gifs/config` must answer `{"enabled":true,...}`
+and the editors show the GIF button. A new key is a beta key (100 calls an hour); reading texts with GIFs spends
+calls too, so a deployment that is used needs the production upgrade (an application in the GIPHY dashboard).
+
+**Verification.** `e2e/tests/gif-picker.spec.ts` runs on the real stack with the picker on. By default the spec
+answers GIPHY's requests itself, in the shape of its API (search, trending, by-id, media), which exercises the
+page's real code, the gateway's real policy and the real post and comment API: search and choice by keyboard,
+insertion, preview, publication, the card, pause and reduced motion, a refusal and a missing GIF, 1280/390/320 px
+in both themes, and the stored text (a reference, no media address). With a real key
+(`GIPHY_API_KEY=... npm run test:e2e`) the stubbed specs are skipped and the live journey runs against the real
+provider, in a post and in a comment, including the reload.
+
+**Open for the owner:** the Terms of Service and Privacy Policy drafts now say the browser talks to GIPHY
+directly (see [legal-documents.md](../legal-documents.md)); the backend's data overview has no GIF category;
+attribution is shown in the picker only, as in the design (GIPHY asks for "Powered By GIPHY" "where the API is
+utilized": confirm that this is enough when a text is displayed).
 
 ## Session checks on focus: a confirmed guest is left alone (PWDRZ-251)
 

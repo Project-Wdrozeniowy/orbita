@@ -6,6 +6,8 @@ import remarkGfm from 'remark-gfm';
 import { cn } from '@/shared/lib/cn';
 import { rehypeScopeFootnoteLabel } from '@/shared/lib/rehypeScopeFootnoteLabel';
 import { remarkKeepTypedText } from '@/shared/lib/remarkKeepTypedText';
+import { giphyIdOf } from '@/shared/lib/gifProvider';
+import GiphyGif from '@/shared/ui/GiphyGif';
 import MarkdownImage from '@/shared/ui/MarkdownImage';
 import {
   MARKDOWN_CODE_LABEL,
@@ -60,6 +62,8 @@ const isWeb = (href: string) => /^https?:/i.test(href);
  * - no raw HTML (`skipHtml`), and the renderer builds React elements, never an HTML string;
  * - links: only http(s) and mailto, and the footnote anchors. A web link opens in a new tab without
  *   opener or referrer; a mail link and a footnote link stay in this tab;
+ * - a GIF kept as the page of a GIPHY id is looked up at GIPHY and shown as a card with a Pause button
+ *   (`GiphyGif`);
  * - an HTTPS image is shown, loaded from its host without a referrer (the host still sees the
  *   reader's address); any other image is a link named by its alt text, or plain text inside a link;
  * - headings start at h2, so the page keeps its one h1 (the title). HTML has no level below h6, so
@@ -88,6 +92,9 @@ const COMPONENTS: Components = {
   img: function ImageElement({ node, src, alt }: ImageElementProps) {
     void node;
     const insideLink = useContext(InsideLink);
+    // A GIF is kept as the id of its page on giphy.com, and looked up again each time it is shown.
+    const gifId = typeof src === 'string' ? giphyIdOf(src) : null;
+    if (gifId) return <GiphyGif id={gifId} alt={alt?.trim() ?? ''} insideLink={insideLink} />;
     if (typeof src === 'string' && MARKDOWN_IMAGE_PROTOCOL.test(src)) {
       // Inside a link the image is what names the link, so it needs a name of its own.
       const name = alt?.trim() || (insideLink ? MARKDOWN_IMAGE_LABEL : '');

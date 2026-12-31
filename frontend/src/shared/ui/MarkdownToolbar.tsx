@@ -61,13 +61,13 @@ export default function MarkdownToolbar({ textareaId, disabled }: MarkdownToolba
     gifButton.current?.focus();
   }
 
-  function insertGif(description: string, url: string) {
+  function insertGif(description: string, id: string) {
     const box = document.getElementById(textareaId);
     setGifOpen(false);
     if (!(box instanceof HTMLTextAreaElement)) return;
     // At the cursor, after any selected text: a selection is never replaced.
     const at = box.selectionEnd;
-    const insert = gifMarkdown(description, url);
+    const insert = gifMarkdown(description, id);
     applyMarkdownEdit(box, {
       from: at,
       to: at,

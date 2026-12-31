@@ -71,10 +71,8 @@ const config: GatewayConfig = {
     bodyTimeoutMs: integer('BODY_TIMEOUT_MS', 10000),
   },
   gifs: {
-    // The GIF picker is off without a key (PWDRZ-232); the key never reaches a browser.
+    // The GIF picker is off without a key (PWDRZ-232). The key is a client key: the page asks GIPHY.
     apiKey: giphyKey === undefined || giphyKey === '' ? undefined : giphyKey,
-    timeoutMs: integer('GIF_UPSTREAM_TIMEOUT_MS', 5000),
-    searchMax: integer('GIF_RATE_LIMIT_MAX', 30),
   },
 };
 export { config };
