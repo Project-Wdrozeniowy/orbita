@@ -276,6 +276,19 @@ addresses on GIPHY's media hosts are ever written (checked in the gateway and ag
   notice (the typed words reach GIPHY through the gateway, and a reader's browser loads the GIF
   from GIPHY's servers) is not written on the data page.
 
+## Session checks on focus: a confirmed guest is left alone (PWDRZ-251)
+
+`observeSessionChanges` (`shared/auth/session.ts`) checks the session when the window regains focus, but
+only where a check can learn something. A signed-in tab asks (`GET /users/me`: expiry, revocation, another
+account), and so does one whose session could not be verified. A confirmed guest does not: a 401 settled it, and
+a sign-in in another tab is announced to it (BroadcastChannel, or the storage event fallback). With neither
+available a guest is looked at on focus at most every five minutes (`GUEST_RECHECK_MS`). A page restored from
+the back/forward cache (`pageshow` with `persisted`) checks once. Overlapping background checks of the same
+session generation share one read (`inflight`), so a focus during the first check, or several focus events,
+ask once. The first read of a fresh page, the protected endpoint's 401, explicit sign-in and sign-out, and
+the "Retry session check" action are unchanged. Checks: `app/providers/__tests__/sessionFocus*.test.*` and,
+on the real stack, `e2e/tests/session-focus.spec.ts` (it counts the requests the browser makes).
+
 ## Own profile: comparison entry (PWDRZ-233)
 
 "Compare my posts" (`/profile/publications`) is the first action of the own profile card, in every

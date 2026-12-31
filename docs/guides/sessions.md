@@ -85,8 +85,14 @@ The permanent erasure is described in [account deletion](account-deletion.md).
 
 The transport does not replay mutations or perform refresh/autologin. A 403 is
 an access/CSRF failure; the next explicit action may renew CSRF. Tabs exchange
-only identity-change notifications through BroadcastChannel or storage events,
-and reconcile on focus. Generation checks and cancellation discard stale results
+only identity-change notifications through BroadcastChannel or storage events.
+A regained window focus reconciles an authenticated tab (expiry, revocation, another account) and a tab
+whose session could not be verified (recovery), but **not a confirmed guest**: it has just been told there is
+no session and hears a sign-in elsewhere through those notifications, so refocusing or moving between public
+pages reads `/users/me` no more. Only a browser with neither BroadcastChannel nor usable storage keeps a
+bounded focus check for a guest, at most once in five minutes (PWDRZ-251). A page restored from the
+back/forward cache, which heard nothing while away, checks once. Overlapping checks of one session generation
+(a focus, the first check, a signal) share one read. Generation checks and cancellation discard stale results
 and user-bound cache work. No Web Locks dependency or browser-persisted credential
 is introduced. A failed/ambiguous logout hides the old identity and offers server
 reconciliation instead of claiming confirmed logout.
