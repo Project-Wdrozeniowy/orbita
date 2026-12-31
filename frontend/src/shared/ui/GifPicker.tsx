@@ -14,7 +14,6 @@ import {
   GIF_SEARCH_DELAY_MS,
   GIF_SEARCH_LABEL,
   GIF_SEARCH_PLACEHOLDER,
-  GIF_STALE_MS,
   GIF_TRENDING_HEADING,
   GIF_UNAVAILABLE_TEXT,
   gifResultCount,
@@ -27,8 +26,8 @@ import GifResultGrid from '@/shared/ui/GifResultGrid';
 
 interface GifPickerProps {
   provider: GifProvider;
-  /** The GIF is chosen: its description and its address. The text is the caller's to change. */
-  onInsert: (description: string, url: string) => void;
+  /** The GIF is chosen: its description and its id. The text is the caller's to change. */
+  onInsert: (description: string, id: string) => void;
   /** Closed without inserting: Cancel, Close or Escape. The draft has not been touched. */
   onCancel: () => void;
 }
@@ -52,7 +51,10 @@ export default function GifPicker({ provider, onInsert, onCancel }: GifPickerPro
   const results = useQuery({
     queryKey: ['gifs', provider.name, query],
     queryFn: ({ signal }) => provider.search(query, signal),
-    staleTime: GIF_STALE_MS,
+    // GIPHY's rules: its answers are not cached. They live only while the picker is open.
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
     retry: false,
   });
 

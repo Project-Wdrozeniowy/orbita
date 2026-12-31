@@ -21,7 +21,7 @@ Posts, comments, replies, profile text and links that you add are your **content
 - **You keep ownership of your content.** You give Orbita a free licence to store it, show it to the people it is visible to, and process it to run the service (for example to count votes and compute statistics) for as long as it is on Orbita. The licence ends when the content is removed, except for copies that other people legitimately made of what was public, and for the parts that stay after an account is erased, which are described in the Privacy Policy.
 - **You are responsible for it.** Publish only what you have the right to publish. Do not publish content that infringes someone else's rights, or that you do not have permission to share.
 - **Who sees it.** A published post and its comments are public, including to people without an account. A draft, or a post you withdrew, is visible to you and to administrators. You can withdraw a post and restore it later from the post page or your list of publications.
-- **GIFs and links.** A GIF you insert comes from GIPHY, and Orbita stores only a link and a description. Third-party material is subject to its own terms.
+- **GIFs and links.** A GIF you insert comes from GIPHY, and Orbita stores only its identifier (as a link to its page on giphy.com) and a description, never a copy of the file. Third-party material is subject to its own terms.
 
 ## 4. Community rules and content policy
 
@@ -47,7 +47,7 @@ Orbita is a place for discussion. These rules apply to all content and behaviour
 ## 5. Using Orbita
 
 - Use Orbita only in the ways these terms and the law allow. Do not interfere with it or with other people's use of it.
-- Orbita limits how often some actions can be repeated, for example signing in or searching for GIFs. Do not try to get around those limits.
+- Orbita limits how often some actions can be repeated, for example signing in. Do not try to get around those limits.
 - Public analytics on Orbita show aggregate figures. Do not use them, or the data on Orbita, to identify or target individual people.
 
 ## 6. Orbita's rights

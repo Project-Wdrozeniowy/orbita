@@ -1,4 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { vi } from 'vitest';
+import { GifProviderContext } from '@/shared/lib/gifProviderContext';
+import type { GifProvider } from '@/shared/lib/gifProvider';
 import Markdown, { safeMarkdownUrl } from '@/shared/ui/Markdown';
 
 /**
@@ -348,5 +351,99 @@ describe('comment text and several texts on one page', () => {
     for (const reference of container.querySelectorAll('[aria-describedby]')) {
       expect(ids).toContain(reference.getAttribute('aria-describedby'));
     }
+  });
+});
+
+describe('a GIF kept as a reference (PWDRZ-232)', () => {
+  const found = {
+    id: 'abc123',
+    title: 'Orbit loop GIF',
+    animatedUrl: 'https://media2.giphy.com/media/abc123/giphy.gif?cid=k',
+    stillUrl: 'https://media2.giphy.com/media/abc123/giphy_s.gif?cid=k',
+  };
+  const lookup = vi.fn<GifProvider['lookup']>(async () => found);
+  const provider: GifProvider = { name: 'giphy', attribution: '', search: vi.fn(), lookup };
+
+  function gif(markdown: string) {
+    return render(
+      <GifProviderContext.Provider value={provider}>
+        <Markdown>{markdown}</Markdown>
+      </GifProviderContext.Provider>
+    );
+  }
+  beforeEach(() => lookup.mockClear());
+
+  it.each(['https://giphy.com/gifs/abc123', 'https://giphy.com/gifs/orbit-loop-abc123'])(
+    'shows the GIF whose page %s is, as the design’s card, with its Pause button',
+    async (url) => {
+      gif(`Before\n\n![Orbit loop](${url})\n\nAfter`);
+
+      expect(await screen.findByRole('img', { name: 'Orbit loop' })).toHaveAttribute(
+        'src',
+        found.animatedUrl
+      );
+      expect(screen.getByRole('button', { name: 'Pause Orbit loop' })).toBeVisible();
+      expect(lookup).toHaveBeenCalledWith('abc123', expect.any(AbortSignal));
+    }
+  );
+
+  it('shows two GIFs of one text, each its own', async () => {
+    lookup.mockImplementation(async (id) => ({
+      ...found,
+      id,
+      animatedUrl: `https://media2.giphy.com/media/${id}/giphy.gif`,
+    }));
+    gif('![One](https://giphy.com/gifs/aaa111) ![Two](https://giphy.com/gifs/bbb222)');
+
+    expect(await screen.findByRole('img', { name: 'One' })).toHaveAttribute(
+      'src',
+      'https://media2.giphy.com/media/aaa111/giphy.gif'
+    );
+    expect(await screen.findByRole('img', { name: 'Two' })).toHaveAttribute(
+      'src',
+      'https://media2.giphy.com/media/bbb222/giphy.gif'
+    );
+  });
+
+  it('leaves every other image as it was: an address on another host is no GIF, and asks nothing', async () => {
+    gif(
+      [
+        '![Other](https://evil.example/gifs/abc123)',
+        '![Old](https://media2.giphy.com/media/old/giphy.gif)',
+        '![Page](https://giphy.com.evil.example/gifs/abc123)',
+      ].join('\n\n')
+    );
+
+    expect(screen.getByRole('img', { name: 'Other' })).toHaveAttribute(
+      'src',
+      'https://evil.example/gifs/abc123'
+    );
+    // A GIF written the old way, with its media address, still shows as the picture it names.
+    expect(screen.getByRole('img', { name: 'Old' })).toHaveAttribute(
+      'src',
+      'https://media2.giphy.com/media/old/giphy.gif'
+    );
+    expect(screen.getByRole('img', { name: 'Page' })).toBeVisible();
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('inside a link, is no second link', async () => {
+    gif('[![Orbit loop](https://giphy.com/gifs/abc123)](https://example.test/x)');
+
+    expect(await screen.findByRole('img', { name: 'Orbit loop' })).toBeVisible();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('with the picker off, is a link to the GIF’s page, readable as it is', () => {
+    render(
+      <GifProviderContext.Provider value={null}>
+        <Markdown>{'![Orbit loop](https://giphy.com/gifs/abc123)'}</Markdown>
+      </GifProviderContext.Provider>
+    );
+
+    expect(screen.getByRole('link', { name: 'GIF: Orbit loop' })).toHaveAttribute(
+      'href',
+      'https://giphy.com/gifs/abc123'
+    );
   });
 });

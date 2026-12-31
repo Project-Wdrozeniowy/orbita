@@ -207,6 +207,21 @@ For local diagnosis, set `E2E_TEST_GREP=realtime:` before the normal managed `np
 Startup, synthetic data and teardown remain launcher-owned. Unset it for the complete local/CI gate;
 a filtered run never substitutes for the full gate. See [transport policy](../docs/guides/realtime-notifications.md).
 
+## GIF picker (PWDRZ-232)
+
+The managed stack runs with the GIF picker on. `gif-picker.spec.ts` answers GIPHY's API and media itself, in
+the shape of its documentation, so the page's real code, the gateway's real content security policy and the
+real post and comment API are exercised without a credential. With a real key in the environment the launcher
+passes it to the gateway, skips those specs and runs the live journey (search, choose, insert, publish and read
+again, in a post and in a comment, directly against GIPHY):
+
+```bash
+GIPHY_API_KEY=your-web-key npm run test:e2e
+```
+
+The key is read from the environment only; it is never written to the repository or to the run's artifacts.
+A beta key allows 100 calls an hour for the whole key, which a full run stays well under.
+
 ## Local notification origin acceptance
 
 Run the following from the repository root in PowerShell with ports `3000`, `3001` and the managed

@@ -12,11 +12,10 @@ const RESULTS: GifResult[] = ['one', 'two', 'three'].map((id) => ({
   title: `Orbit ${id}`,
   stillUrl: `https://media.giphy.com/media/${id}/s.gif`,
   previewUrl: `https://media.giphy.com/media/${id}/p.gif`,
-  url: `https://media.giphy.com/media/${id}/giphy.gif`,
 }));
 
 function provider(search: GifProvider['search']): GifProvider {
-  return { name: 'fake', attribution: 'Powered by FAKE', search };
+  return { name: 'fake', attribution: 'Powered by FAKE', search, lookup: vi.fn() };
 }
 
 function Editor({ gifs, onKeyDown }: { gifs: GifProvider | null; onKeyDown?: () => void }) {
@@ -73,6 +72,23 @@ describe('the GIF picker', () => {
     expect(screen.getAllByRole('option')).toHaveLength(3);
   });
 
+  it('keeps nothing of GIPHY’s answers: opened again, it asks again', async () => {
+    const search = ok();
+    const user = userEvent.setup();
+    render(<Editor gifs={provider(search)} />);
+
+    await open(user);
+    await screen.findAllByRole('option');
+    await user.keyboard('{Escape}');
+    // The second answer is held: what was shown before must not be shown while it is awaited.
+    search.mockReturnValueOnce(new Promise(() => {}));
+    await user.click(screen.getByRole('button', { name: 'Add a GIF' }));
+
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('Loading GIFs…')).toBeVisible();
+    expect(screen.queryAllByRole('option')).toHaveLength(0);
+  });
+
   it('searches what is typed, after a short pause', async () => {
     const search = ok();
     const user = userEvent.setup();
@@ -97,9 +113,7 @@ describe('the GIF picker', () => {
     expect(screen.getByLabelText('Description (alt text)')).toHaveValue('Orbit two');
     await user.click(screen.getByRole('button', { name: 'Insert GIF' }));
 
-    expect(box()).toHaveValue(
-      'Draft![Orbit two](https://media.giphy.com/media/two/giphy.gif) text'
-    );
+    expect(box()).toHaveValue('Draft![Orbit two](https://giphy.com/gifs/two) text');
     expect(box()).toHaveFocus();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -115,9 +129,7 @@ describe('the GIF picker', () => {
     await user.type(description, 'a spinning orbit');
     await user.click(screen.getByRole('button', { name: 'Insert GIF' }));
 
-    expect(box().value).toContain(
-      '![a spinning orbit](https://media.giphy.com/media/one/giphy.gif)'
-    );
+    expect(box().value).toContain('![a spinning orbit](https://giphy.com/gifs/one)');
   });
 
   it('goes back to the results from the chosen GIF', async () => {

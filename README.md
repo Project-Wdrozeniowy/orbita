@@ -70,6 +70,16 @@ POSTGRES_PASSWORD=your_password
 > list of exact origins. The [notification guide](docs/guides/realtime-notifications.md#configuration-and-bounds)
 > documents defaults and precedence.
 
+### Optional: the GIF picker (GIPHY)
+
+The editors offer a GIF button only when the gateway has a GIPHY key. Create a key for the Web at
+[developers.giphy.com](https://developers.giphy.com) (a new key is a beta key: 100 calls an hour for the whole key),
+then set `GIPHY_API_KEY` in the root `.env` (Docker Compose passes it to the gateway) and in `gateway/.env` (for
+`npm run dev`), and restart the gateway. `curl http://localhost:3000/api/gifs/config` should answer
+`{"enabled":true,...}`. GIPHY's rules do not allow proxying, so the browser asks GIPHY itself with that key;
+see the [frontend guide](docs/guides/frontend/README.md#gif-picker-pwdrz-232-reworked). To check the real journey,
+run the end-to-end suite with the key in the environment: `GIPHY_API_KEY=... npm run test:e2e`.
+
 ### 2. Install the workspace
 
 ```bash

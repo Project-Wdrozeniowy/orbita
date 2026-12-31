@@ -48,6 +48,10 @@ const env = {
     ports.GATEWAY === 3000
       ? ''
       : `http://127.0.0.1:${ports.GATEWAY},http://localhost:${ports.GATEWAY},http://orbita.localhost:${ports.GATEWAY}`,
+  // A real GIPHY key switches the live GIF journey on (never written anywhere); without one the
+  // picker is on with a stub key and the specs answer GIPHY's requests themselves.
+  E2E_GIPHY_API_KEY: process.env.GIPHY_API_KEY?.trim() || 'e2e-stub-key',
+  E2E_GIPHY_LIVE: process.env.GIPHY_API_KEY?.trim() ? '1' : '0',
   E2E_ARTIFACTS: artifacts,
   E2E_FAILURE_PROBE: probe ? '1' : '0',
 };
