@@ -41,6 +41,47 @@ function establishUser(client: QueryClient, user: MyProfileDto) {
   useStore.getState().setAuthenticated();
 }
 
+/**
+ * A confirmed guest has nothing to confirm when the tab regains focus: a sign-in in another tab is
+ * announced (BroadcastChannel, or the storage event of the fallback), and the first check has just said
+ * there is no session. Only a browser that can hear no other tab keeps looking, and then at most this
+ * often (PWDRZ-251).
+ */
+const GUEST_RECHECK_MS = 5 * 60 * 1000;
+const STORAGE_PROBE = 'orbita-session-probe';
+/** When the server last said there is no session (or the user signed out), for the bound above. */
+let guestSince = 0;
+/** The read that is on its way, and the session generation it belongs to: overlapping checks share it. */
+let inflight: { generation: number; promise: Promise<void> } | undefined;
+
+/**
+ * Whether a sign-in in another tab would reach this one. A BroadcastChannel does. Without one the
+ * storage fallback does, but only if storage can really be written (`publish` relies on it, and a
+ * full or blocked storage throws), so that is tried, with a key of its own that nobody listens to.
+ */
+function canHearOtherTabs(): boolean {
+  if (typeof BroadcastChannel !== 'undefined') return true;
+  try {
+    window.localStorage.setItem(STORAGE_PROBE, '1');
+    window.localStorage.removeItem(STORAGE_PROBE);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether regaining focus should ask the server who is signed in. An authenticated tab asks (expiry,
+ * revocation, another account), and so does one whose session could not be verified (recovery). A
+ * confirmed guest asks only when nothing could have told it of a change, and not more than once in a
+ * while.
+ */
+function focusCheckWanted(): boolean {
+  if (useStore.getState().sessionStatus !== 'guest') return true;
+  if (canHearOtherTabs()) return false;
+  return Date.now() - guestSince >= GUEST_RECHECK_MS;
+}
+
 const CHANNEL = 'orbita-session-change';
 let channel: BroadcastChannel | undefined;
 let pendingAuthMutations = 0;
@@ -72,7 +113,13 @@ export async function reconcileSession(background = false) {
   if (background && pendingAuthMutations > 0) return;
   // A focus check must not unmount the current account's form while its session is still valid.
   const generation = background ? sessionEvents.current() : begin();
-  await readSession(client, generation, background);
+  // Triggers of the same moment (a focus, the first check, a signal) ask once and share the answer.
+  if (background && inflight?.generation === generation) return inflight.promise;
+  const promise: Promise<void> = readSession(client, generation, background).finally(() => {
+    if (inflight?.promise === promise) inflight = undefined;
+  });
+  inflight = { generation, promise };
+  return promise;
 }
 
 async function readSession(client: QueryClient, generation: number, background: boolean) {
@@ -90,7 +137,10 @@ async function readSession(client: QueryClient, generation: number, background: 
   } catch (error) {
     if (generation === sessionEvents.current()) {
       if (background && useStore.getState().isAuthenticated) begin();
-      useStore.getState().setSessionStatus(apiErrorStatus(error) === 401 ? 'guest' : 'error');
+      // A 401 is the server saying again that there is no session: the bound starts over.
+      const confirmedGuest = apiErrorStatus(error) === 401;
+      if (confirmedGuest) guestSince = Date.now();
+      useStore.getState().setSessionStatus(confirmedGuest ? 'guest' : 'error');
     }
   } finally {
     release();
@@ -187,10 +237,24 @@ export function observeSessionChanges(client: QueryClient) {
     }
   };
   const focus = () => {
-    void reconcileSession(true);
+    if (focusCheckWanted()) void reconcileSession(true);
   };
+  // A page restored from the back/forward cache has heard nothing while it was away, and it may get
+  // no focus event either: it checks once.
+  const pageshow = (event: PageTransitionEvent) => {
+    if (event.persisted) void reconcileSession(true);
+  };
+  guestSince = Date.now();
+  // The way into the guest state (a sign-out, a revoked session). The store is one for the whole
+  // app, so this must look at the transition, not at every change while the user is a guest.
+  const markGuest = useStore.subscribe((state, previous) => {
+    if (state.sessionStatus === 'guest' && previous.sessionStatus !== 'guest') {
+      guestSince = Date.now();
+    }
+  });
   window.addEventListener('storage', storage);
   window.addEventListener('focus', focus);
+  window.addEventListener('pageshow', pageshow);
   apiClient.setUnauthorizedHandler(() => {
     begin();
     useStore.getState().logout();
@@ -202,6 +266,8 @@ export function observeSessionChanges(client: QueryClient) {
     if (channel === receiver) channel = undefined;
     window.removeEventListener('storage', storage);
     window.removeEventListener('focus', focus);
+    window.removeEventListener('pageshow', pageshow);
+    markGuest();
     apiClient.setUnauthorizedHandler(undefined);
   };
 }
