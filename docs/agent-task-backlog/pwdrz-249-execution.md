@@ -127,3 +127,59 @@ target confirmation and `ON_ERROR_STOP`. They used disposable targets:
   loopback URLs, readiness, demo roles, walkthrough, anchors, troubleshooting,
   stopping and explicit reset. The final pinned release rehearsal is tracked
   under [PWDRZ-191](https://project-wdrz.atlassian.net/browse/PWDRZ-191).
+
+## Reviewer walkthrough recheck, 2 January 2027
+
+The ordinary launch was repeated on `14d7b2c` from a clean copy with a new
+Compose project and no port overrides. On Windows with Node 24.15.0, npm
+11.12.1, Java 17 and Compose 5.1.3, `npm run bootstrap` and `npm run dev`
+gave HTTP 200 on both README readiness URLs. Flyway applied migrations V1–V17.
+Before any browser action, there were seven standard categories, one
+`POST_VIEWED` collection start and zero users, posts, events and sessions.
+Chromium registered a synthetic reviewer, signed in separately, published in
+AI / Tech and opened `pwdrz-249-examiner-startup-verification` (ID 1).
+Twice, the source processes were stopped, `docker compose restart` was run
+and `npm run dev` was started again. The same account and post remained usable.
+The seven categories, the single collection start
+(`2027-01-02T11:09:34.731896Z`) and the absence of demo data were confirmed
+after both restarts and after the demo resets.
+
+On that revision, `npm run demo` started a new demo on `127.0.0.1:3200`
+with version 2 and UTC anchor `2027-01-02`. The two featured discussions
+were visible to a guest. Ana and Ben each checked their own activity and
+commented on the other member's post. `npm run demo -- stop` followed by
+`npm run demo` preserved both comments, the anchor and Ben's session.
+Two runs of `npm run demo -- reset --confirm-reset --anchor 2027-01-02`
+both restored 11 accounts, 163 posts, 211 comments, 434 votes, 512 openings,
+four follows and four watches, with no sessions or orphan openings. The
+fingerprint of content and relationships was `6c64bd167fb0d4ac7d2737230e700929`
+after each reset. Both negative database checks returned exit 3 with identical
+before and after snapshots. The ordinary copy was refused by the database-name
+guard and the seeded demo copy with an extra account by the account guard.
+Maven verify on a separate PostgreSQL passed 526 tests, including the clean
+schema regression.
+
+The revised guides were tested on `cb9927c`. With a fresh demo database,
+`npm run demo` reported readiness and
+`node tools/demo-data/check.mjs --anchor 2027-01-02` passed all 46 assertions
+before browser interactions. Both UTC windows, the public peak (8 posts,
+7 comments, 28 openings on 30 December), the quiet day (0/0/0 on 24 December)
+and the author and public visibility checks matched. In Chromium, Ben's
+**Profile → Following** opened Ana's profile, and **Watching** listed her
+repair café discussion. On the library post, **Analytics → Expand → Data
+table** under **Daily openings** showed 14, 13 and 13 on the expected days.
+
+The full E2E run `1798889968070-3192df68` on `cb9927c` verified both
+[profile activity tests](../../e2e/tests/profile-activity.spec.ts) on a UTC
+window spanning December 2026 and January 2027. The managed stack was cleaned
+up. The run recorded 218 passes and one skip for the live GIPHY scenario
+without a key. One unrelated notification integration test was reported as
+failed after a Windows worker exited unexpectedly with code `3221226505`.
+
+A second full `npm run test:e2e -- --output-style=static` on the same revision
+completed with exit 0. Managed run `1798905583705-44967e44` recorded 219 passes
+and one skip for the live GIPHY scenario without a key. Both profile activity
+tests and the notification integration test passed. The runner removed its
+isolated stack. Together with the ordinary launch and the corrected browser
+walkthrough, this verifies the reviewer instructions and evidence required by
+AC 7.
