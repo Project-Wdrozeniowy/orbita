@@ -140,11 +140,11 @@ fictional activity into a separate Compose project and PostgreSQL volume. Use
    In the 30-day table, look three days before the anchor for a peak and nine days
    before it for a measured zero. The current comparison window includes a partial UTC day.
 3. Sign in as `demo_ben` and `demo_ana` in separate browser profiles, or sign out
-   before switching users. Both are members. Inspect your own activity, the
-   Following list and watched discussions. Vote or comment on the other
-   member's post. As Ben, open the library post's **Analytics** and expand
-   **Daily openings** to trace the series to that post. Ana's public summary is
-   enabled. Ben's summary is private.
+   before switching users. Both are members. In **Profile**, check **Activity**,
+   **Following** for authors and **Watching** for discussions. Vote or comment
+   on the other member's post. As Ben, open **Analytics** on the library post,
+   select **Expand** in **Author insights**, then open **Data table** under
+   **Daily openings**. Ana's public summary is enabled. Ben's summary is private.
 
 The demo-only password for both members is `orbita-demo-only`. The same
 password applies to the optional `demo_admin` administrator and `demo_cleo`

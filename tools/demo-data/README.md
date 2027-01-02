@@ -42,9 +42,12 @@ starting again. Leave the normal volume in place.
   use the reserved domain `demo.orbita.invalid`.
 - Post titles begin with `[Demo]` and display names end with `(synthetic)`. Posts
   cover seven categories and uncategorized topics with topical tags. Ana and Ben
-  follow each other, and the featured discussions have seeded watchers.
+  appear in each other's **Profile → Following** list. Their **Watching** tabs
+  list the featured discussions they watch.
 - `demo-3-0` is Ben’s library budget post with replies about access and measurement.
   `demo-5-1` is Ana’s repair café post with a conversation about the volunteer queue.
+  As Ben on `demo-3-0`, select **Analytics**, **Expand** in **Author insights**,
+  then **Data table** under **Daily openings**.
 - Draft and deleted posts and invisible comments provide visibility controls.
   Locked posts still count as public. Ana's profile summary is public, while Ben's
   and Cleo's are private by default.
