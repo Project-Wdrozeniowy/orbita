@@ -108,6 +108,9 @@ const contrastOf = (target: Locator) =>
 const figure = (card: Locator, label: string) =>
   card.locator('dt', { hasText: label }).locator('xpath=following-sibling::dd');
 
+const windowCaption = (card: Locator) =>
+  card.getByText(/ · UTC\. Today is partial, counted up to \d{2}:\d{2} UTC\.$/);
+
 /** The table's rows as [date, value] pairs, read from the page. */
 async function tableRows(card: Locator, days: number): Promise<string[][]> {
   const rows = card.getByRole('table').getByRole('row');
@@ -159,9 +162,12 @@ test('the owner sees the daily series of the API for each window, as chart, tabl
   expect(weekBody.days.filter((day) => !day.measured)).toHaveLength(6);
 
   // Window, read time and the totals of the window are the response's.
-  const first = dayFormat.format(new Date(weekBody.windowStart)).replace(/, \d{4}$/, '');
-  const last = dayFormat.format(new Date(Date.parse(weekBody.windowEnd) - 86_400_000));
-  await expect(card).toContainText(`${first} – ${last} · UTC. Today is partial, counted up to `);
+  const firstDay = new Date(weekBody.windowStart);
+  const lastDay = new Date(Date.parse(weekBody.windowEnd) - 86_400_000);
+  const first = dayFormat.format(firstDay);
+  const start =
+    firstDay.getUTCFullYear() === lastDay.getUTCFullYear() ? first.replace(/, \d{4}$/, '') : first;
+  await expect(windowCaption(card)).toContainText(`${start} – ${dayFormat.format(lastDay)} · UTC.`);
   await expect(figure(card, 'Posts in this period')).toHaveText('1');
   await expect(figure(card, 'Comments in this period')).toHaveText('2');
 
@@ -353,7 +359,7 @@ test('the section fits narrow screens in both themes, and the profile editing st
       for (const text of [
         card.locator('dt', { hasText: 'Posts in this period' }),
         card.getByText('Days are UTC days.'),
-        card.getByText(/^[A-Z][a-z]{2} \d+ – /).first(),
+        windowCaption(card),
         page.getByRole('region', { name: 'All-time totals' }).locator('dt').first(),
       ]) {
         expect(await contrastOf(text)).toBeGreaterThanOrEqual(4.5);

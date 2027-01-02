@@ -31,12 +31,12 @@ and browser host. Post titles start with `[Demo]`, and the accounts, conversatio
 and past activity are fictional.
 
 Read the library budget thread and the repair café thread as a guest. Then use
-Ana and Ben to try the same interactions as members. In **Profile**, check your
-own activity and followed authors. In **Watched discussions**, open a discussion
-the member follows. As Ben, go to the library budget publication and open its
-**Analytics** panel to find the author-only daily openings table. Ana has enabled
-her limited public summary. Ben can still see his own analytics with his public
-summary disabled.
+Ana and Ben to try the same interactions as members. In **Profile**, open
+**Activity** for your own activity, **Following** for authors and **Watching**
+for discussions. As Ben, go to the library budget post and select **Analytics**,
+**Expand** in **Author insights**, then **Data table** under **Daily openings**.
+Ana has enabled her limited public summary. Ben can still see his own analytics
+with his public summary disabled.
 
 The launcher prints the anchor as a UTC date. The seeded history ends the day
 before it. Run the baseline API check before visiting any publications or
@@ -116,14 +116,10 @@ that automatic watching, mute and re-enable, notification links and the list
 agree in the submitted build. [PWDRZ-229](https://project-wdrz.atlassian.net/browse/PWDRZ-229),
 [PWDRZ-230](https://project-wdrz.atlassian.net/browse/PWDRZ-230)
 
-Following individual authors is currently unavailable. The planned feature lets
-a signed-in member follow or unfollow an author from the author's public profile
-and open followed authors from a list of people. Activity in a discussion only
-affects watching that discussion.
-
-`TODO(PWDRZ-139)` — Confirm availability, the final controls and list location
-in the submitted build. [PWDRZ-227](https://project-wdrz.atlassian.net/browse/PWDRZ-227),
-[PWDRZ-228](https://project-wdrz.atlassian.net/browse/PWDRZ-228)
+When signed in, choose **Follow** on an author's public profile. Choose
+**Unfollow** there to stop following them. In your own **Profile**, open
+**Following** to find those authors and visit their profiles. Commenting,
+replying or upvoting in a thread only affects watching that discussion.
 
 ## Download public analytics as CSV
 
